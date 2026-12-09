@@ -1,0 +1,37 @@
+"use strict";
+
+const PLATFORM = { darwin: "Mac", win32: "Windows PC", linux: "Linux computer" };
+let deciding = false;
+
+function decide(choice) {
+  if (deciding) return;
+  deciding = true;
+  document.querySelectorAll("button").forEach((button) => (button.disabled = true));
+  window.consent.decide(choice);
+}
+
+document.querySelector("#control").addEventListener("click", () => decide("control"));
+document.querySelector("#view").addEventListener("click", () => decide("view"));
+document.querySelector("#deny").addEventListener("click", () => decide("deny"));
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") decide("deny");
+});
+
+window.consent.get().then((payload) => {
+  if (!payload) return;
+  document.querySelector("#name").textContent = payload.name;
+  const parts = [];
+  if (payload.formattedId) parts.push(`ID ${payload.formattedId}`);
+  if (PLATFORM[payload.platform]) parts.push(PLATFORM[payload.platform]);
+  document.querySelector("#meta").textContent = parts.join(" · ") || "No Jangkau ID given";
+  const deadline = Date.now() + payload.timeoutMs;
+  const timer = document.querySelector("#timer");
+  const tick = () => {
+    const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    timer.textContent = `Declines in ${left}s`;
+    if (left === 0) decide("timeout");
+  };
+  tick();
+  setInterval(tick, 500);
+  document.querySelector("#deny").focus();
+});

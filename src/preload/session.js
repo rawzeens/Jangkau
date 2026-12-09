@@ -1,0 +1,24 @@
+"use strict";
+
+const { contextBridge, ipcRenderer } = require("electron");
+
+function listen(channel, callback) {
+  ipcRenderer.on(channel, (event, ...args) => callback(...args));
+}
+
+contextBridge.exposeInMainWorld("session", {
+  info: () => ipcRenderer.invoke("session:info"),
+  authProof: (challenge, viewerPeer) => ipcRenderer.invoke("session:auth-proof", challenge, viewerPeer),
+  connected: (host) => ipcRenderer.send("session:connected", host),
+  disconnected: () => ipcRenderer.send("session:disconnected"),
+  setCapture: (on) => ipcRenderer.send("session:capture", on),
+  clipIn: (text) => ipcRenderer.send("session:clip-in", text),
+  fullscreen: () => ipcRenderer.invoke("session:fullscreen"),
+  close: () => ipcRenderer.send("session:close"),
+  savePrefs: (prefs) => ipcRenderer.send("session:prefs", prefs),
+  testReport: (report) => ipcRenderer.send("session:test-report", report),
+  onKey: (callback) => listen("session:key", callback),
+  onBlur: (callback) => listen("session:blur", callback),
+  onClip: (callback) => listen("session:clip", callback),
+  onFullScreen: (callback) => listen("session:fullscreen-changed", callback)
+});

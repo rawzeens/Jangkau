@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src https: wss: http: ws:; media-src mediastream: blob:; img-src 'self' data:">
+  <title>Jangkau session</title>
+  <link rel="stylesheet" href="../shared/base.css">
+  <link rel="stylesheet" href="session.css">
+</head>
+<body>
+  <header class="bar" id="bar">
+    <div class="who">
+      <span class="dot connecting" id="dot"></span>
+      <div class="who-text">
+        <strong id="hostName">Connecting</strong>
+        <span id="hostId"></span>
+      </div>
+      <span class="mode" id="mode" hidden></span>
+    </div>
+    <div class="tools">
+      <label class="pick">Display
+        <select id="display" disabled></select>
+      </label>
+      <label class="pick">Quality
+        <select id="quality" disabled>
+          <option value="low">Low bandwidth</option>
+          <option value="balanced">Balanced</option>
+          <option value="sharp">Sharp</option>
+        </select>
+      </label>
+      <button id="cmdCtrl" class="toggle" aria-pressed="true" hidden title="Your ⌘ key acts as Ctrl on the remote computer">⌘ as Ctrl</button>
+      <button id="sendFile" disabled>Send file</button>
+      <button id="fullscreen">Full screen</button>
+      <button id="disconnect" class="danger">Disconnect</button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <video id="screen" autoplay playsinline muted></video>
+
+    <section class="overlay" id="overlay">
+      <div class="card">
+        <p class="eyebrow" id="ovEyebrow">Jangkau</p>
+        <h1 id="ovTitle">Connecting</h1>
+        <p id="ovText"></p>
+        <div class="actions" id="ovActions"></div>
+      </div>
+    </section>
+
+    <div class="notice" id="notice" hidden></div>
+    <div class="transfers" id="transfers"></div>
+    <div class="drop" id="drop" hidden><span>Drop files to send them to the remote computer</span></div>
+  </main>
+
+  <footer class="status">
+    <span id="keyboard">Click the screen to control it</span>
+    <span id="stats"></span>
+  </footer>
+
+  <input type="file" id="filePicker" multiple hidden>
+
+  <script src="../shared/protocol.js"></script>
+  <script src="../../../node_modules/peerjs/dist/peerjs.min.js"></script>
+  <script src="session.js"></script>
+</body>
+</html>

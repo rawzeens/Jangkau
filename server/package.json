@@ -1,0 +1,14 @@
+{
+  "name": "jangkau-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted connection server for Jangkau",
+  "main": "index.js",
+  "license": "MIT",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "peer": "^1.0.2"
+  }
+}

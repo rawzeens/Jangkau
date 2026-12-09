@@ -1,0 +1,41 @@
+"use strict";
+
+const path = require("path");
+const { BrowserWindow, shell } = require("electron");
+
+const ROOT = path.join(__dirname, "..", "..");
+const RENDERER = path.join(ROOT, "src", "renderer");
+const PRELOAD = path.join(ROOT, "src", "preload");
+const ALLOWED_EXTERNAL = /^https:\/\/github\.com\/rawzeens\/Jangkau(\/|$)/;
+
+function rendererFile(...parts) {
+  return path.join(RENDERER, ...parts);
+}
+
+// Every window runs sandboxed, without Node, and can only reach the main process
+// through its own preload. Navigation away from the bundled pages is refused.
+function create({ page, preload, test = false, ...options }) {
+  const win = new BrowserWindow({
+    show: false,
+    ...options,
+    webPreferences: {
+      preload: path.join(PRELOAD, preload),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      backgroundThrottling: !test,
+      ...(options.webPreferences || {})
+    }
+  });
+  win.setMenuBarVisibility(false);
+  win.webContents.on("will-navigate", (event) => event.preventDefault());
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (ALLOWED_EXTERNAL.test(url)) shell.openExternal(url);
+    return { action: "deny" };
+  });
+  win.loadFile(rendererFile(...page));
+  return win;
+}
+
+module.exports = { ALLOWED_EXTERNAL, ROOT, create, rendererFile };

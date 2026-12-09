@@ -1,0 +1,229 @@
+"use strict";
+
+// Outgoing sessions ("I am reaching another computer"). One window per remote.
+// The unattended password stays in this process: the window only ever sees the
+// one-time proof computed from it.
+
+const os = require("os");
+const { clipboard } = require("electron");
+const auth = require("./auth");
+const config = require("./config");
+const log = require("./log");
+const windows = require("./windows");
+
+const MAX_CLIP_CHARS = 1024 * 1024;
+const HEX = /^[0-9a-f]+$/;
+
+class ViewerSessions {
+  constructor({ store, test, peerOptions, onChange, onTestReport }) {
+    this.store = store;
+    this.test = test || null;
+    this.peerOptions = peerOptions;
+    this.onChange = onChange || (() => {});
+    this.onTestReport = onTestReport || (() => {});
+    this.sessions = new Map();
+  }
+
+  count() {
+    return this.sessions.size;
+  }
+
+  windowsList() {
+    return [...this.sessions.values()].map((s) => s.win);
+  }
+
+  get(webContents) {
+    return this.sessions.get(webContents.id) || null;
+  }
+
+  open({ id, password }) {
+    const targetId = config.normalizeId(id);
+    if (!targetId) return { ok: false, error: "Enter the 9-digit ID shown on the other computer." };
+    // The automated test reaches its own ID on purpose; people never need to.
+    if (targetId === this.store.get().id && !this.test) return { ok: false, error: "That is this computer's own ID." };
+    for (const state of this.sessions.values()) {
+      if (state.targetId === targetId) {
+        state.win.show();
+        state.win.focus();
+        return { ok: true, reused: true };
+      }
+    }
+
+    const win = windows.create({
+      page: ["session", "session.html"],
+      preload: "session.js",
+      test: Boolean(this.test),
+      width: 1280,
+      height: 800,
+      minWidth: 640,
+      minHeight: 420,
+      backgroundColor: "#0c0e11",
+      title: `${config.formatId(targetId)} · Jangkau`
+    });
+    const state = {
+      win,
+      contentsId: win.webContents.id,
+      targetId,
+      password: typeof password === "string" && password.length ? password : null,
+      capture: false,
+      connected: false,
+      clipTimer: null,
+      lastClip: null
+    };
+    this.sessions.set(win.webContents.id, state);
+
+    win.once("ready-to-show", () => {
+      if (!(this.test && this.test.hidden)) win.show();
+    });
+
+    // While the remote screen has focus, every key goes to the remote computer,
+    // including shortcuts this app would otherwise act on (⌘W, Ctrl+Tab, …).
+    win.webContents.on("before-input-event", (event, input) => {
+      if (!state.capture || !state.connected) return;
+      if (input.type !== "keyDown" && input.type !== "keyUp") return;
+      if (!input.code) return;
+      event.preventDefault();
+      win.webContents.send("session:key", { code: input.code, down: input.type === "keyDown", repeat: Boolean(input.isAutoRepeat) });
+    });
+    win.on("blur", () => {
+      if (!win.isDestroyed()) win.webContents.send("session:blur");
+    });
+    win.on("enter-full-screen", () => win.webContents.send("session:fullscreen-changed", true));
+    win.on("leave-full-screen", () => win.webContents.send("session:fullscreen-changed", false));
+    win.on("closed", () => {
+      clearInterval(state.clipTimer);
+      state.password = null;
+      this.sessions.delete(state.contentsId);
+      this.onChange();
+    });
+    this.onChange();
+    return { ok: true };
+  }
+
+  info(webContents) {
+    const state = this.get(webContents);
+    if (!state) return null;
+    const c = this.store.get();
+    return {
+      targetId: state.targetId,
+      formattedTarget: config.formatId(state.targetId),
+      hostPeer: config.peerIdFor(state.targetId),
+      hasPassword: Boolean(state.password),
+      peer: this.peerOptions(),
+      me: { id: c.id, name: c.deviceName || os.hostname(), platform: process.platform },
+      prefs: { quality: c.quality, cmdAsCtrl: c.cmdAsCtrl, shareClipboard: c.shareClipboard },
+      test: this.test ? { script: true } : null
+    };
+  }
+
+  async proof(webContents, challenge, viewerPeer) {
+    const state = this.get(webContents);
+    if (!state || !state.password) return { ok: false, error: "no-password" };
+    const valid =
+      challenge &&
+      typeof challenge.salt === "string" && challenge.salt.length === 32 && HEX.test(challenge.salt) &&
+      typeof challenge.nonce === "string" && challenge.nonce.length === 64 && HEX.test(challenge.nonce) &&
+      typeof viewerPeer === "string" && viewerPeer.length <= 100;
+    if (!valid) return { ok: false, error: "bad-challenge" };
+    const password = state.password;
+    state.password = null;
+    try {
+      const proof = await auth.proofFromPassword(password, challenge, config.peerIdFor(state.targetId), viewerPeer);
+      return { ok: true, proof };
+    } catch (error) {
+      log.warn("could not answer password challenge", error);
+      return { ok: false, error: "bad-challenge" };
+    }
+  }
+
+  connected(webContents, host) {
+    const state = this.get(webContents);
+    if (!state) return;
+    state.connected = true;
+    const name = String((host && host.name) || "").replace(/[\u0000-\u001f\u007f‪-‮⁦-⁩]/g, "").slice(0, 48);
+    if (!this.test) this.store.addRecent({ id: state.targetId, name });
+    state.win.setTitle(`${name || "Remote computer"} · ${config.formatId(state.targetId)} · Jangkau`);
+    this.startClipboardWatch(state);
+    log.info(`viewer connected to ${state.targetId} (${name})`);
+    this.onChange();
+  }
+
+  disconnected(webContents) {
+    const state = this.get(webContents);
+    if (!state) return;
+    state.connected = false;
+    state.capture = false;
+    clearInterval(state.clipTimer);
+    state.clipTimer = null;
+  }
+
+  setCapture(webContents, on) {
+    const state = this.get(webContents);
+    if (state) state.capture = Boolean(on);
+  }
+
+  startClipboardWatch(state) {
+    clearInterval(state.clipTimer);
+    state.lastClip = null;
+    state.clipTimer = setInterval(() => {
+      if (!state.connected || !this.store.get().shareClipboard || state.win.isDestroyed()) return;
+      let text = "";
+      try {
+        text = clipboard.readText();
+      } catch {}
+      if (text === state.lastClip) return;
+      state.lastClip = text;
+      if (text && text.length <= MAX_CLIP_CHARS) state.win.webContents.send("session:clip", text);
+    }, 700);
+  }
+
+  clipIn(webContents, text) {
+    const state = this.get(webContents);
+    if (!state || !state.connected || !this.store.get().shareClipboard) return;
+    if (typeof text !== "string" || text.length > MAX_CLIP_CHARS) return;
+    state.lastClip = text;
+    clipboard.writeText(text);
+  }
+
+  toggleFullScreen(webContents) {
+    const state = this.get(webContents);
+    if (!state) return false;
+    const next = !state.win.isFullScreen();
+    state.win.setFullScreen(next);
+    return next;
+  }
+
+  close(webContents) {
+    const state = this.get(webContents);
+    if (state && !state.win.isDestroyed()) state.win.close();
+  }
+
+  register(ipcMain) {
+    const guard = (handler) => (event, ...args) => (this.get(event.sender) ? handler(event, ...args) : null);
+    ipcMain.handle("session:info", guard((event) => this.info(event.sender)));
+    ipcMain.handle("session:auth-proof", guard((event, challenge, viewerPeer) => this.proof(event.sender, challenge, viewerPeer)));
+    ipcMain.on("session:connected", guard((event, host) => this.connected(event.sender, host)));
+    ipcMain.on("session:disconnected", guard((event) => this.disconnected(event.sender)));
+    ipcMain.on("session:capture", guard((event, on) => this.setCapture(event.sender, on)));
+    ipcMain.on("session:clip-in", guard((event, text) => this.clipIn(event.sender, text)));
+    ipcMain.handle("session:fullscreen", guard((event) => this.toggleFullScreen(event.sender)));
+    ipcMain.on("session:close", guard((event) => this.close(event.sender)));
+    ipcMain.on(
+      "session:prefs",
+      guard((event, prefs) => {
+        const patch = {};
+        if (prefs && ["low", "balanced", "sharp"].includes(prefs.quality)) patch.quality = prefs.quality;
+        if (prefs && typeof prefs.cmdAsCtrl === "boolean") patch.cmdAsCtrl = prefs.cmdAsCtrl;
+        if (Object.keys(patch).length) this.store.update(patch);
+      })
+    );
+    ipcMain.on(
+      "session:test-report",
+      guard((event, report) => {
+        if (this.test) this.onTestReport(this.get(event.sender), report);
+      })
+    );
+  }
+}
+
+module.exports = { ViewerSessions };

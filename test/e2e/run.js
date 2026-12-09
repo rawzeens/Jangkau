@@ -1,0 +1,180 @@
+"use strict";
+
+// End-to-end test: one Jangkau instance reaches itself through a local PeerJS
+// server. Screen capture and input injection are replaced by fakes, so the test
+// needs no OS permissions and never touches the real mouse, keyboard or clipboard.
+//   node test/e2e/run.js            all scenarios
+//   node test/e2e/run.js password   one scenario
+
+const fs = require("fs");
+const os = require("os");
+const net = require("net");
+const path = require("path");
+const assert = require("assert");
+const { spawn } = require("child_process");
+const { PeerServer } = require("peer");
+const electron = require("electron");
+
+const ROOT = path.join(__dirname, "..", "..");
+const HOST_ID = "123456789";
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+    server.on("error", reject);
+  });
+}
+
+function runApp(port, env, workDir) {
+  const userData = path.join(workDir, "user");
+  const downloads = path.join(workDir, "downloads");
+  fs.mkdirSync(userData, { recursive: true });
+  fs.writeFileSync(
+    path.join(userData, "config.json"),
+    JSON.stringify({
+      id: HOST_ID,
+      deviceName: "E2E test host",
+      shareClipboard: false,
+      downloadsDir: downloads,
+      signaling: { mode: "custom", host: "127.0.0.1", port, path: "/jangkau", key: "peerjs", secure: false }
+    })
+  );
+  const report = path.join(workDir, "report.json");
+  const inputLog = path.join(workDir, "input.log");
+  const shots = path.join(workDir, "shots");
+  return new Promise((resolve) => {
+    const child = spawn(electron, [ROOT], {
+      env: {
+        ...process.env,
+        JANGKAU_TEST: "1",
+        JANGKAU_TEST_HIDDEN: process.env.JANGKAU_SHOW ? "0" : "1",
+        JANGKAU_USER_DATA: userData,
+        JANGKAU_FAKE_CAPTURE: "1",
+        JANGKAU_FAKE_INPUT: inputLog,
+        JANGKAU_AUTO_CONNECT: HOST_ID,
+        JANGKAU_TEST_REPORT: report,
+        JANGKAU_SCREENSHOTS: shots,
+        JANGKAU_TEST_TIMEOUT_MS: "45000",
+        ...env
+      },
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+    let output = "";
+    child.stdout.on("data", (d) => (output += d));
+    child.stderr.on("data", (d) => (output += d));
+    child.on("exit", () => {
+      const result = fs.existsSync(report) ? JSON.parse(fs.readFileSync(report, "utf8")) : null;
+      // "R" (let go of everything) is sent on every session change and injects nothing.
+      const input = fs.existsSync(inputLog) ? fs.readFileSync(inputLog, "utf8").trim().split("\n").filter((l) => l && l !== "R") : [];
+      const received = fs.existsSync(downloads) ? fs.readdirSync(downloads) : [];
+      resolve({ result, input, received, downloads, shots, output });
+    });
+  });
+}
+
+function expectedFileBytes() {
+  const bytes = Buffer.alloc(200 * 1024);
+  for (let i = 0; i < bytes.length; i += 1) bytes[i] = (i * 31 + 7) % 251;
+  return bytes;
+}
+
+const SCENARIOS = {
+  consent: {
+    env: { JANGKAU_AUTO_ACCEPT: "control" },
+    check(run) {
+      const r = run.result;
+      assert.ok(r && r.ok, "session completed");
+      assert.equal(r.host.via, "consent");
+      assert.equal(r.accepted.control, true);
+      assert.ok(r.statsBefore.frames >= 10, "video frames decoded");
+      assert.ok(r.video.width > 0 && r.video.height > 0, "video has a size");
+      assert.ok(run.input.some((l) => l.startsWith("M ")), "pointer moved");
+      assert.ok(run.input.includes("D 0 320 540") || run.input.some((l) => l.startsWith("D 0 ")), "button pressed");
+      assert.ok(run.input.some((l) => l.startsWith("U 0 ")), "button released");
+      assert.ok(run.input.some((l) => l.startsWith("W ")), "wheel");
+      assert.ok(run.input.filter((l) => l.startsWith("K ")).length >= 4, "keys");
+      assert.deepEqual(run.received, ["jangkau-test.bin"]);
+      assert.ok(fs.readFileSync(path.join(run.downloads, "jangkau-test.bin")).equals(expectedFileBytes()), "file arrived intact");
+      assert.equal(r.quality, "low");
+    }
+  },
+  password: {
+    env: { JANGKAU_SET_PASSWORD: "unattended-pass-1", JANGKAU_AUTO_PASSWORD: "unattended-pass-1", JANGKAU_AUTO_ACCEPT: "deny" },
+    check(run) {
+      const r = run.result;
+      assert.ok(r && r.ok, "session completed without a prompt");
+      assert.equal(r.host.via, "password");
+      assert.equal(r.accepted.control, true);
+      assert.deepEqual(run.received, ["jangkau-test.bin"]);
+    }
+  },
+  "wrong-password": {
+    env: { JANGKAU_SET_PASSWORD: "unattended-pass-1", JANGKAU_AUTO_PASSWORD: "not-the-password", JANGKAU_AUTO_ACCEPT: "control" },
+    check(run) {
+      const r = run.result;
+      assert.ok(r && r.ok === false, "refused");
+      assert.match(r.text, /Wrong password/);
+      assert.equal(r.host.sessionsStarted, 0);
+      assert.deepEqual(run.input, []);
+    }
+  },
+  "view-only": {
+    env: { JANGKAU_AUTO_ACCEPT: "view" },
+    check(run) {
+      const r = run.result;
+      assert.ok(r, "report written");
+      assert.equal(r.accepted.control, false);
+      assert.ok(r.statsBefore.frames >= 10, "video still flows");
+      assert.deepEqual(run.input, [], "no input reached the computer");
+      assert.deepEqual(run.received, [], "no file was written");
+    }
+  },
+  declined: {
+    env: { JANGKAU_AUTO_ACCEPT: "deny" },
+    check(run) {
+      const r = run.result;
+      assert.ok(r && r.ok === false);
+      assert.match(r.text, /declined/);
+      assert.equal(r.host.sessionsStarted, 0);
+    }
+  }
+};
+
+async function main() {
+  const only = process.argv[2];
+  const names = only ? [only] : Object.keys(SCENARIOS);
+  const port = await freePort();
+  let httpServer = null;
+  PeerServer({ port, host: "127.0.0.1", path: "/jangkau" }, (server) => (httpServer = server));
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "jangkau-e2e-"));
+  let failures = 0;
+  for (const name of names) {
+    const scenario = SCENARIOS[name];
+    if (!scenario) throw new Error(`unknown scenario ${name}`);
+    const workDir = path.join(base, name);
+    const started = Date.now();
+    const run = await runApp(port, scenario.env, workDir);
+    try {
+      scenario.check(run);
+      console.log(`ok   ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
+    } catch (error) {
+      failures += 1;
+      console.log(`FAIL ${name}: ${error.message}`);
+      console.log(JSON.stringify(run.result, null, 2));
+      console.log(run.input.slice(0, 20).join("\n"));
+      console.log(run.output.split("\n").filter((l) => /INFO|WARN|ERROR/.test(l)).slice(-30).join("\n"));
+    }
+  }
+  console.log(`screenshots and logs: ${base}`);
+  if (httpServer) httpServer.close();
+  process.exit(failures ? 1 : 0);
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

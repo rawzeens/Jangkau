@@ -1,0 +1,85 @@
+@font-face { font-family: "Montserrat"; font-weight: 600; font-display: block; src: url("../fonts/montserrat-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Montserrat"; font-weight: 700; font-display: block; src: url("../fonts/montserrat-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-weight: 400; font-display: block; src: url("../fonts/poppins-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-weight: 500; font-display: block; src: url("../fonts/poppins-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-weight: 600; font-display: block; src: url("../fonts/poppins-latin-600-normal.woff2") format("woff2"); }
+
+:root {
+  --ink: #111418;
+  --ink-2: #2a3038;
+  --muted: #5d6673;
+  --faint: #8a929d;
+  --line: #d8dce2;
+  --line-strong: #b9c0c9;
+  --bg: #eef0f3;
+  --panel: #ffffff;
+  --accent: #1f4fff;
+  --accent-press: #1638c4;
+  --accent-soft: #e6ecff;
+  --ok: #13804a;
+  --warn: #a65400;
+  --bad: #c42b1f;
+  --radius: 6px;
+  --display: "Montserrat", "Segoe UI", system-ui, sans-serif;
+  --body: "Poppins", "Segoe UI", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  font-family: var(--body);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+button, input, select { font: inherit; color: inherit; }
+
+button {
+  cursor: pointer;
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 7px 14px;
+  font-weight: 500;
+}
+button:hover { border-color: var(--ink-2); }
+button:active { transform: translateY(1px); }
+button:disabled { opacity: 0.45; cursor: default; transform: none; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover { background: var(--accent-press); border-color: var(--accent-press); }
+button.danger { color: var(--bad); }
+button.danger:hover { border-color: var(--bad); }
+button.link { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 500; }
+button.link:hover { text-decoration: underline; }
+
+input[type="text"], input[type="password"], input[type="number"], select {
+  width: 100%;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+  padding: 8px 10px;
+  user-select: text;
+}
+input:focus-visible, select:focus-visible, button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--faint);
+  flex: none;
+}
+.dot.online { background: var(--ok); }
+.dot.connecting { background: var(--warn); }
+.dot.offline { background: var(--bad); }
+
+[hidden] { display: none !important; }

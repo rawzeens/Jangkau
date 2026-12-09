@@ -1,0 +1,696 @@
+"use strict";
+
+// Viewer side: reaches one remote computer by its ID, shows its screen and,
+// when allowed, sends mouse, keyboard, clipboard and files to it.
+
+const P = window.JangkauProtocol;
+const api = window.session;
+const $ = (selector) => document.querySelector(selector);
+
+const els = {
+  body: document.body,
+  dot: $("#dot"),
+  hostName: $("#hostName"),
+  hostId: $("#hostId"),
+  mode: $("#mode"),
+  display: $("#display"),
+  quality: $("#quality"),
+  cmdCtrl: $("#cmdCtrl"),
+  sendFile: $("#sendFile"),
+  fullscreen: $("#fullscreen"),
+  disconnect: $("#disconnect"),
+  stage: $("#stage"),
+  video: $("#screen"),
+  overlay: $("#overlay"),
+  ovEyebrow: $("#ovEyebrow"),
+  ovTitle: $("#ovTitle"),
+  ovText: $("#ovText"),
+  ovActions: $("#ovActions"),
+  notice: $("#notice"),
+  transfers: $("#transfers"),
+  drop: $("#drop"),
+  keyboard: $("#keyboard"),
+  stats: $("#stats"),
+  filePicker: $("#filePicker")
+};
+
+let info = null;
+let peer = null;
+let conn = null;
+let call = null;
+let host = null;
+let control = false;
+let ended = false;
+let capturing = false;
+let cmdAsCtrl = true;
+let answerTimer = null;
+let statsTimer = null;
+let moveTimer = null;
+let pendingMove = null;
+let noticeTimer = null;
+const held = new Map();
+const waiters = new Map();
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function send(msg) {
+  try {
+    if (conn && conn.open) conn.send(msg);
+  } catch {}
+}
+
+// ---------- overlay, notices, header ----------
+
+function overlay(eyebrow, title, text, actions = []) {
+  els.ovEyebrow.textContent = eyebrow;
+  els.ovTitle.textContent = title;
+  els.ovText.textContent = text || "";
+  els.ovActions.replaceChildren(
+    ...actions.map(([label, handler, primary]) => {
+      const button = document.createElement("button");
+      button.textContent = label;
+      if (primary) button.className = "primary";
+      button.addEventListener("click", handler);
+      return button;
+    })
+  );
+  els.overlay.hidden = false;
+}
+
+function hideOverlay() {
+  els.overlay.hidden = true;
+}
+
+function notice(text, ms = 6000) {
+  clearTimeout(noticeTimer);
+  els.notice.textContent = text;
+  els.notice.hidden = !text;
+  if (text && ms) noticeTimer = setTimeout(() => (els.notice.hidden = true), ms);
+}
+
+function setDot(state) {
+  els.dot.className = `dot ${state}`;
+}
+
+function fail(title, text) {
+  if (ended) return;
+  ended = true;
+  clearTimeout(answerTimer);
+  setCapture(false);
+  releaseHeld();
+  stopStats();
+  setDot("offline");
+  api.disconnected();
+  try {
+    if (call) call.close();
+  } catch {}
+  try {
+    if (conn) conn.close();
+  } catch {}
+  setTimeout(() => peer && !peer.destroyed && peer.destroy(), 500);
+  [els.display, els.quality, els.sendFile].forEach((el) => (el.disabled = true));
+  overlay("Not connected", title, text, [
+    ["Close", () => api.close()],
+    ["Try again", () => location.reload(), true]
+  ]);
+  if (info && info.test) api.testReport({ ok: false, failed: title, text });
+}
+
+function waitForAnswer(ms, text) {
+  clearTimeout(answerTimer);
+  answerTimer = setTimeout(() => fail("No answer", text), ms);
+}
+
+function renderHeader() {
+  els.hostName.textContent = host ? host.hostName || "Remote computer" : "Connecting";
+  els.hostId.textContent = info.formattedTarget;
+  els.mode.hidden = !host || control;
+  els.mode.textContent = "View only";
+  els.body.classList.toggle("control", Boolean(host && control));
+  els.sendFile.disabled = !host || !control;
+  els.cmdCtrl.hidden = !host || info.me.platform !== "darwin" || host.platform === "darwin";
+  els.cmdCtrl.setAttribute("aria-pressed", String(cmdAsCtrl));
+  if (!control) setCapture(false);
+  els.keyboard.textContent = !host
+    ? ""
+    : !control
+      ? "Viewing only"
+      : capturing
+        ? "Keyboard goes to the remote computer"
+        : "Click the screen to control it";
+}
+
+function renderDisplays(displays, current) {
+  els.display.replaceChildren(
+    ...displays.map((d) => {
+      const option = document.createElement("option");
+      option.value = d.id;
+      option.textContent = `${d.label} · ${d.width}×${d.height}`;
+      return option;
+    })
+  );
+  els.display.value = current;
+  els.display.disabled = displays.length < 2;
+}
+
+// ---------- connection ----------
+
+async function main() {
+  info = await api.info();
+  if (!info) return;
+  cmdAsCtrl = info.prefs.cmdAsCtrl !== false;
+  els.quality.value = info.prefs.quality || "balanced";
+  document.title = `${info.formattedTarget} · Jangkau`;
+  renderHeader();
+  overlay("Connecting", `Reaching ${info.formattedTarget}`, "Looking for the other computer.", [["Cancel", () => api.close()]]);
+  waitForAnswer(30000, "The other computer did not answer. Check the ID, and that Jangkau is running there and online.");
+
+  peer = new Peer(undefined, info.peer);
+  peer.on("open", openConnection);
+  peer.on("call", onCall);
+  peer.on("error", (error) => {
+    const type = error && error.type;
+    if (type === "peer-unavailable") return fail("ID not reachable", `No computer with ID ${info.formattedTarget} is online right now.`);
+    if (["network", "socket-error", "socket-closed", "server-error"].includes(type) && host) return;
+    fail("Connection problem", type === "network" || type === "socket-error" ? "Cannot reach the connection server. Check the internet connection." : `Connection error: ${type || error.message}`);
+  });
+  peer.on("disconnected", () => {
+    if (ended) return;
+    // An established session keeps running peer to peer; just get back on the server.
+    setTimeout(() => {
+      try {
+        if (!ended && peer && !peer.destroyed && peer.disconnected) peer.reconnect();
+      } catch {}
+    }, 2000);
+  });
+}
+
+function openConnection() {
+  if (conn) return;
+  conn = peer.connect(info.hostPeer, {
+    reliable: true,
+    serialization: "binary",
+    metadata: { app: P.APP, v: P.VERSION }
+  });
+  conn.on("open", () => {
+    send({
+      t: "hello",
+      v: P.VERSION,
+      name: info.me.name,
+      from: info.me.id,
+      platform: info.me.platform,
+      auth: info.hasPassword ? "password" : "ask"
+    });
+  });
+  conn.on("data", (msg) => {
+    if (msg && typeof msg === "object") onMessage(msg);
+  });
+  conn.on("close", () => fail("Session ended", host ? "The connection to the other computer closed." : "The other computer closed the connection."));
+  conn.on("error", (error) => {
+    if (!host) fail("Connection problem", `Could not open a connection: ${error.type || error.message}`);
+  });
+}
+
+function onCall(incoming) {
+  const meta = incoming.metadata || {};
+  if (!conn || incoming.peer !== conn.peer || meta.app !== P.APP) return incoming.close();
+  if (call) {
+    try {
+      call.close();
+    } catch {}
+  }
+  call = incoming;
+  call.answer();
+  call.on("stream", (stream) => {
+    els.video.srcObject = stream;
+    els.video.play().catch(() => {});
+  });
+  call.on("close", () => {
+    if (call === incoming) fail("Session ended", "The picture from the other computer stopped.");
+  });
+  call.on("error", () => {});
+}
+
+async function onMessage(msg) {
+  switch (msg.t) {
+    case "challenge": {
+      overlay("Connecting", "Checking password", `Signing in to ${info.formattedTarget}.`, [["Cancel", () => api.close()]]);
+      const answer = await api.authProof(
+        { salt: msg.salt, nonce: msg.nonce, N: msg.N, r: msg.r, p: msg.p },
+        peer.id
+      );
+      if (!answer || !answer.ok) return fail("Not connected", "Could not answer the password check.");
+      send({ t: "proof", proof: answer.proof });
+      break;
+    }
+    case "waiting":
+      overlay(
+        "Waiting",
+        "Waiting for approval",
+        `Someone at ${info.formattedTarget} has to accept.${msg.note === "no-password-set" ? " No unattended password is set there, so they were asked instead." : ""}`,
+        [["Cancel", () => api.close()]]
+      );
+      waitForAnswer(40000, "Nobody answered on the other computer.");
+      break;
+    case "denied":
+      fail("Not connected", P.DENY_TEXT[msg.reason] || P.DENY_TEXT["bad-request"]);
+      break;
+    case "accepted":
+      clearTimeout(answerTimer);
+      host = {
+        hostName: String(msg.hostName || "Remote computer").slice(0, 48),
+        hostId: String(msg.hostId || ""),
+        platform: String(msg.platform || ""),
+        displays: Array.isArray(msg.displays) ? msg.displays : [],
+        displayId: msg.displayId,
+        clipboard: Boolean(msg.clipboard)
+      };
+      control = Boolean(msg.control);
+      setDot("online");
+      renderHeader();
+      renderDisplays(host.displays, host.displayId);
+      els.quality.disabled = false;
+      api.connected({ name: host.hostName, platform: host.platform });
+      overlay("Connected", host.hostName, "Waiting for the first picture.");
+      waitForAnswer(20000, "The other computer accepted but its screen never arrived.");
+      if (els.quality.value !== "balanced") send({ t: "quality", preset: els.quality.value });
+      showWarnings(msg.warnings || []);
+      startStats();
+      break;
+    case "control":
+      control = Boolean(msg.enabled);
+      releaseHeld();
+      renderHeader();
+      notice(control ? "Control is on." : "The person at the remote computer switched control off. You can still watch.", 0);
+      break;
+    case "display":
+      if (host) {
+        host.displayId = msg.displayId;
+        els.display.value = msg.displayId;
+      }
+      if (P.QUALITY[msg.quality]) els.quality.value = msg.quality;
+      break;
+    case "displays":
+      if (host && Array.isArray(msg.displays)) {
+        host.displays = msg.displays;
+        host.displayId = msg.displayId;
+        renderDisplays(host.displays, host.displayId);
+      }
+      break;
+    case "clip":
+      if (typeof msg.text === "string") api.clipIn(msg.text);
+      break;
+    case "file-ready":
+    case "file-done":
+    case "file-error": {
+      const waiter = waiters.get(`${msg.fid}:${msg.t === "file-ready" ? "ready" : "done"}`) || waiters.get(`${msg.fid}:ready`) || waiters.get(`${msg.fid}:done`);
+      if (waiter) waiter(msg);
+      break;
+    }
+    case "error":
+      if (msg.reason === "capture-failed") fail("Screen not shared", "The other computer could not capture its screen. On a Mac, Jangkau there needs the Screen Recording permission.");
+      else if (msg.reason === "switch-failed") notice("Could not switch the picture. Still showing the previous one.");
+      break;
+    case "bye":
+      fail("Session ended", msg.reason ? `The session ended: ${String(msg.reason).slice(0, 120)}.` : "The other side ended the session.");
+      break;
+    default:
+      break;
+  }
+}
+
+function showWarnings(warnings) {
+  const text = [];
+  if (warnings.includes("screen-permission")) text.push("The remote Mac has not allowed Screen Recording for Jangkau, so you may only see its wallpaper.");
+  if (warnings.includes("input-permission")) text.push("The remote Mac has not allowed Accessibility for Jangkau, so mouse and keyboard will not work yet.");
+  if (warnings.includes("input-unavailable")) text.push("Mouse and keyboard control is not available on the remote computer.");
+  if (text.length) notice(text.join(" "), 0);
+}
+
+els.video.addEventListener("loadeddata", () => {
+  clearTimeout(answerTimer);
+  hideOverlay();
+});
+
+// ---------- input ----------
+
+function point(event, clamp) {
+  const vw = els.video.videoWidth;
+  const vh = els.video.videoHeight;
+  if (!vw || !vh) return null;
+  const rect = els.video.getBoundingClientRect();
+  const scale = Math.min(rect.width / vw, rect.height / vh);
+  const width = vw * scale;
+  const height = vh * scale;
+  const left = rect.left + (rect.width - width) / 2;
+  const top = rect.top + (rect.height - height) / 2;
+  let x = (event.clientX - left) / width;
+  let y = (event.clientY - top) / height;
+  if (!clamp && (x < 0 || x > 1 || y < 0 || y > 1)) return null;
+  x = Math.max(0, Math.min(1, x));
+  y = Math.max(0, Math.min(1, y));
+  return { x: Math.round(x * 100000) / 100000, y: Math.round(y * 100000) / 100000 };
+}
+
+function canControl() {
+  return Boolean(host && control && !ended && conn && conn.open);
+}
+
+function setCapture(on) {
+  const next = Boolean(on && canControl());
+  if (next === capturing) return;
+  capturing = next;
+  els.stage.classList.toggle("capturing", capturing);
+  if (!capturing) releaseHeld();
+  api.setCapture(capturing);
+  if (host) renderHeader();
+}
+
+function flushMove() {
+  moveTimer = null;
+  if (pendingMove) send({ t: "in", a: "move", ...pendingMove });
+  pendingMove = null;
+}
+
+els.video.addEventListener("pointermove", (event) => {
+  if (!canControl()) return;
+  const p = point(event, false);
+  if (!p) return;
+  pendingMove = p;
+  if (!moveTimer) moveTimer = setTimeout(flushMove, 8);
+});
+
+els.video.addEventListener("pointerdown", (event) => {
+  if (!canControl() || event.button > 2) return;
+  const p = point(event, false);
+  if (!p) return;
+  event.preventDefault();
+  els.video.setPointerCapture(event.pointerId);
+  setCapture(true);
+  flushMove();
+  send({ t: "in", a: "down", b: event.button, ...p });
+});
+
+els.video.addEventListener("pointerup", (event) => {
+  if (!canControl() || event.button > 2) return;
+  const p = point(event, true);
+  if (!p) return;
+  flushMove();
+  send({ t: "in", a: "up", b: event.button, ...p });
+});
+
+els.video.addEventListener(
+  "wheel",
+  (event) => {
+    if (!canControl()) return;
+    event.preventDefault();
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1;
+    send({ t: "in", a: "wheel", dx: event.deltaX * unit, dy: event.deltaY * unit });
+  },
+  { passive: false }
+);
+
+els.video.addEventListener("contextmenu", (event) => event.preventDefault());
+els.video.addEventListener("dragstart", (event) => event.preventDefault());
+
+// Toolbar clicks hand the keyboard back to this window.
+$("#bar").addEventListener("pointerdown", () => setCapture(false));
+
+function mapCode(code) {
+  if (cmdAsCtrl && !els.cmdCtrl.hidden) {
+    if (code === "MetaLeft") return "ControlLeft";
+    if (code === "MetaRight") return "ControlRight";
+  }
+  return code;
+}
+
+api.onKey(({ code, down }) => {
+  if (!canControl() || !capturing) return;
+  if (down) {
+    const sent = held.get(code) || mapCode(code);
+    held.set(code, sent);
+    send({ t: "in", a: "key", code: sent, down: true });
+  } else {
+    const sent = held.get(code) || mapCode(code);
+    held.delete(code);
+    send({ t: "in", a: "key", code: sent, down: false });
+  }
+});
+
+function releaseHeld() {
+  for (const sent of held.values()) send({ t: "in", a: "key", code: sent, down: false });
+  held.clear();
+}
+
+api.onBlur(() => setCapture(false));
+api.onClip((text) => {
+  if (canControl() && host && host.clipboard) send({ t: "clip", text });
+});
+
+// ---------- toolbar ----------
+
+els.display.addEventListener("change", () => {
+  setCapture(false);
+  send({ t: "display", id: els.display.value });
+});
+els.quality.addEventListener("change", () => {
+  send({ t: "quality", preset: els.quality.value });
+  api.savePrefs({ quality: els.quality.value });
+});
+els.cmdCtrl.addEventListener("click", () => {
+  releaseHeld();
+  cmdAsCtrl = !cmdAsCtrl;
+  api.savePrefs({ cmdAsCtrl });
+  renderHeader();
+});
+els.fullscreen.addEventListener("click", () => api.fullscreen());
+api.onFullScreen((on) => {
+  els.body.classList.toggle("fullscreen", Boolean(on));
+  els.body.classList.remove("peek");
+  els.fullscreen.textContent = on ? "Exit full screen" : "Full screen";
+});
+els.disconnect.addEventListener("click", () => {
+  send({ t: "bye" });
+  setTimeout(() => api.close(), 150);
+});
+document.addEventListener("pointermove", (event) => {
+  if (!els.body.classList.contains("fullscreen")) return;
+  if (event.clientY <= 4) els.body.classList.add("peek");
+  else if (event.clientY > 64) els.body.classList.remove("peek");
+});
+
+// ---------- files ----------
+
+function waitFor(fid, kind) {
+  return new Promise((resolve) => waiters.set(`${fid}:${kind}`, (msg) => {
+    waiters.delete(`${fid}:${kind}`);
+    resolve(msg);
+  }));
+}
+
+function transferRow(name, size) {
+  const row = document.createElement("div");
+  row.className = "transfer";
+  const title = document.createElement("div");
+  title.className = "name";
+  const label = document.createElement("span");
+  label.textContent = name;
+  const state = document.createElement("span");
+  state.textContent = "0%";
+  title.append(label, state);
+  const meter = document.createElement("div");
+  meter.className = "meter";
+  const bar = document.createElement("i");
+  meter.append(bar);
+  row.append(title, meter);
+  els.transfers.append(row);
+  return {
+    progress(sent) {
+      const pct = size ? Math.floor((sent / size) * 100) : 100;
+      bar.style.width = `${pct}%`;
+      state.textContent = `${pct}%`;
+    },
+    done(savedAs) {
+      row.classList.add("done");
+      bar.style.width = "100%";
+      state.textContent = "Sent";
+      label.textContent = savedAs || name;
+      setTimeout(() => row.remove(), 8000);
+    },
+    failed(reason) {
+      row.classList.add("failed");
+      state.textContent = reason;
+      setTimeout(() => row.remove(), 12000);
+    }
+  };
+}
+
+async function sendOneFile(file) {
+  const fid = Math.random().toString(36).slice(2, 12);
+  const row = transferRow(file.name, file.size);
+  const ready = waitFor(fid, "ready");
+  send({ t: "file-begin", fid, name: file.name, size: file.size });
+  const answer = await Promise.race([ready, sleep(15000).then(() => ({ t: "file-error", reason: "no answer" }))]);
+  if (answer.t !== "file-ready") {
+    waiters.delete(`${fid}:ready`);
+    row.failed(answer.reason === "too-large" ? "Too large" : "Refused");
+    return { ok: false, reason: answer.reason };
+  }
+  let offset = 0;
+  while (offset < file.size) {
+    if (!canControl()) {
+      send({ t: "file-abort", fid });
+      row.failed("Stopped");
+      return { ok: false, reason: "stopped" };
+    }
+    // Keep the channel short so mouse and keys stay responsive during a transfer.
+    while (conn && ((conn.dataChannel && conn.dataChannel.bufferedAmount > 1000000) || conn.bufferSize > 8)) await sleep(15);
+    const chunk = await file.slice(offset, offset + P.FILE_CHUNK).arrayBuffer();
+    send({ t: "file-chunk", fid, data: chunk });
+    offset += chunk.byteLength;
+    row.progress(offset);
+  }
+  const done = waitFor(fid, "done");
+  send({ t: "file-end", fid });
+  const result = await Promise.race([done, sleep(60000).then(() => ({ t: "file-error", reason: "no answer" }))]);
+  if (result.t === "file-done") {
+    row.done(result.name);
+    return { ok: true, name: result.name };
+  }
+  waiters.delete(`${fid}:done`);
+  row.failed("Failed");
+  return { ok: false, reason: result.reason };
+}
+
+let fileQueue = Promise.resolve();
+function sendFiles(files) {
+  const list = [...files];
+  if (!list.length) return fileQueue;
+  if (!canControl()) {
+    notice("Files can only be sent while you control the remote computer.");
+    return fileQueue;
+  }
+  fileQueue = fileQueue.then(async () => {
+    const results = [];
+    for (const file of list) results.push(await sendOneFile(file));
+    return results;
+  });
+  return fileQueue;
+}
+
+els.sendFile.addEventListener("click", () => els.filePicker.click());
+els.filePicker.addEventListener("change", () => {
+  sendFiles(els.filePicker.files);
+  els.filePicker.value = "";
+});
+let dragDepth = 0;
+els.stage.addEventListener("dragenter", (event) => {
+  event.preventDefault();
+  dragDepth += 1;
+  if (canControl()) els.drop.hidden = false;
+});
+els.stage.addEventListener("dragover", (event) => event.preventDefault());
+els.stage.addEventListener("dragleave", () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (!dragDepth) els.drop.hidden = true;
+});
+els.stage.addEventListener("drop", (event) => {
+  event.preventDefault();
+  dragDepth = 0;
+  els.drop.hidden = true;
+  sendFiles(event.dataTransfer.files);
+});
+
+// ---------- stats ----------
+
+async function readStats() {
+  const pc = call && call.peerConnection;
+  if (!pc) return null;
+  const report = await pc.getStats();
+  const out = { rtt: null, fps: null, width: null, height: null, relay: false, frames: 0 };
+  report.forEach((s) => {
+    if (s.type === "candidate-pair" && s.state === "succeeded" && s.nominated) {
+      if (typeof s.currentRoundTripTime === "number") out.rtt = Math.round(s.currentRoundTripTime * 1000);
+      const local = report.get(s.localCandidateId);
+      if (local && local.candidateType === "relay") out.relay = true;
+    }
+    if (s.type === "inbound-rtp" && s.kind === "video") {
+      out.fps = s.framesPerSecond || null;
+      out.width = s.frameWidth || null;
+      out.height = s.frameHeight || null;
+      out.frames = s.framesDecoded || 0;
+    }
+  });
+  return out;
+}
+
+function startStats() {
+  stopStats();
+  statsTimer = setInterval(async () => {
+    const s = await readStats().catch(() => null);
+    if (!s) return;
+    els.stats.textContent = [
+      s.rtt !== null ? `${s.rtt} ms` : null,
+      s.fps ? `${Math.round(s.fps)} fps` : null,
+      s.width ? `${s.width}×${s.height}` : null,
+      s.relay ? "relayed" : "direct"
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }, 2000);
+}
+
+function stopStats() {
+  clearInterval(statsTimer);
+  statsTimer = null;
+}
+
+// ---------- automated test (development checkouts only) ----------
+
+async function runTest() {
+  const started = Date.now();
+  while (Date.now() - started < 20000) {
+    const s = await readStats().catch(() => null);
+    if (s && s.frames >= 10 && els.video.videoWidth) break;
+    await sleep(250);
+  }
+  const before = await readStats().catch(() => null);
+  const accepted = { control, platform: host && host.platform, displays: host ? host.displays.length : 0, clipboard: host && host.clipboard };
+  send({ t: "in", a: "move", x: 0.5, y: 0.5 });
+  send({ t: "in", a: "down", b: 0, x: 0.25, y: 0.75 });
+  send({ t: "in", a: "up", b: 0, x: 0.25, y: 0.75 });
+  send({ t: "in", a: "wheel", dx: 0, dy: 100 });
+  send({ t: "in", a: "key", code: "ShiftLeft", down: true });
+  send({ t: "in", a: "key", code: "KeyA", down: true });
+  send({ t: "in", a: "key", code: "KeyA", down: false });
+  send({ t: "in", a: "key", code: "ShiftLeft", down: false });
+  const bytes = new Uint8Array(200 * 1024);
+  for (let i = 0; i < bytes.length; i += 1) bytes[i] = (i * 31 + 7) % 251;
+  const files = await sendFiles([new File([bytes], "jangkau-test.bin")]);
+  els.quality.value = "low";
+  els.quality.dispatchEvent(new Event("change"));
+  await sleep(1500);
+  const after = await readStats().catch(() => null);
+  api.testReport({
+    ok: Boolean(before && before.frames >= 10 && files && files[0] && files[0].ok),
+    accepted,
+    video: { width: els.video.videoWidth, height: els.video.videoHeight },
+    statsBefore: before,
+    statsAfter: after,
+    quality: els.quality.value,
+    files
+  });
+}
+
+main()
+  .then(() => {
+    if (info && info.test) {
+      const wait = setInterval(() => {
+        if (els.video.videoWidth && host) {
+          clearInterval(wait);
+          runTest().catch((error) => api.testReport({ ok: false, error: error.message }));
+        }
+      }, 200);
+    }
+  })
+  .catch((error) => fail("Could not start", error.message));

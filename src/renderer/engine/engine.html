@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https: wss: http: ws:; media-src mediastream: blob:; img-src 'none'">
+  <title>Jangkau engine</title>
+</head>
+<body>
+  <!-- Hidden window: owns this computer's ID and answers incoming sessions. -->
+  <canvas id="fake" width="1280" height="720" hidden></canvas>
+  <script src="../shared/protocol.js"></script>
+  <script src="../../../node_modules/peerjs/dist/peerjs.min.js"></script>
+  <script src="engine.js"></script>
+</body>
+</html>

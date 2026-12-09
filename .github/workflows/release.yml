@@ -10,6 +10,8 @@ permissions:
 
 jobs:
   build:
+    # Free on public repositories. While the repository is private, releases are built locally.
+    if: ${{ !github.event.repository.private }}
     strategy:
       fail-fast: false
       matrix:

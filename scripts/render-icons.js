@@ -11,38 +11,45 @@ const { app, BrowserWindow } = require("electron");
 
 const ROOT = path.join(__dirname, "..");
 const ICONS = path.join(ROOT, "src", "renderer", "icons");
-const BLUE = "#1f4fff";
-const RED = "#ff3b30";
+const PAPER = "#ffffff";
+const INK = "#000000";
+const MARKER = "#ffe03a";
+const RED = "#d0180d";
 
-const ARROW = "M560 462 L560 800 L648 718 L706 842 L780 808 L720 688 L828 688 Z";
-const SCREEN = '<rect x="236" y="268" width="468" height="330" rx="30" fill="none" stroke="#fff" stroke-width="46"/>';
+// The mark is the J of a Jangkau ID as the app sets it: heavy ink over a stroke of
+// marker. Drawn on a 1024 grid; the stem is 140 wide, the bowl a half circle.
+const J = "M602 230 H742 V564 A230 230 0 0 1 282 564 H422 A90 90 0 0 0 602 564 Z";
+const STROKE = '<rect x="150" y="512" width="724" height="236" fill="' + MARKER + '"/>';
 
 function appIcon(padding) {
   const inset = padding ? 100 : 0;
   const size = 1024 - inset * 2;
   const radius = padding ? 185 : 230;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <rect x="${inset}" y="${inset}" width="${size}" height="${size}" rx="${radius}" fill="${BLUE}"/>
-  ${SCREEN}
-  <path d="${ARROW}" fill="#fff" stroke="${BLUE}" stroke-width="64" stroke-linejoin="round" paint-order="stroke fill"/>
+  <rect x="${inset + 4}" y="${inset + 4}" width="${size - 8}" height="${size - 8}" rx="${radius}" fill="${PAPER}" stroke="#d6d6d6" stroke-width="8"/>
+  <g transform="translate(${inset} ${inset}) scale(${size / 1024})">
+    ${STROKE}
+    <path d="${J}" fill="${INK}"/>
+  </g>
 </svg>`;
 }
 
 // Menu bar glyph: black on transparent, macOS tints it for light and dark bars.
+// The J fills the height; a session in progress adds a square in its empty corner.
 function trayTemplate(active) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">
-  <rect x="3" y="6" width="24" height="17" rx="2.5" fill="none" stroke="#000" stroke-width="3"/>
-  <path d="M17 15 L17 31 L21 27 L24 33 L27 31.5 L24 25.5 L29.5 25.5 Z" fill="#000" stroke="#000" stroke-width="1" stroke-linejoin="round"/>
-  ${active ? '<rect x="27" y="1" width="8" height="8" rx="1" fill="#000"/>' : ""}
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="190 190 640 640">
+  <path d="${J}" fill="#000"/>
+  ${active ? '<rect x="282" y="230" width="190" height="190" rx="20" fill="#000"/>' : ""}
 </svg>`;
 }
 
+// Windows tray: the app icon at 32 px, with a red square while a session runs.
 function trayColor(active) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect x="0" y="0" width="32" height="32" rx="6" fill="${BLUE}"/>
-  <rect x="5" y="7" width="17" height="12" rx="2" fill="none" stroke="#fff" stroke-width="2.6"/>
-  <path d="M15 14 L15 27 L18.4 23.8 L20.8 28.6 L23.2 27.4 L20.8 22.6 L25.4 22.6 Z" fill="#fff" stroke="${BLUE}" stroke-width="1.4" stroke-linejoin="round"/>
-  ${active ? `<rect x="22" y="0" width="10" height="10" rx="2" fill="${RED}" stroke="#fff" stroke-width="1.5"/>` : ""}
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect x="16" y="16" width="992" height="992" rx="160" fill="${PAPER}" stroke="#bdbdbd" stroke-width="32"/>
+  ${STROKE}
+  <path d="${J}" fill="${INK}"/>
+  ${active ? `<rect x="40" y="40" width="360" height="360" rx="60" fill="${RED}" stroke="${PAPER}" stroke-width="48"/>` : ""}
 </svg>`;
 }
 

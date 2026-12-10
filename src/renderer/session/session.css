@@ -6,6 +6,12 @@ body {
   overflow: hidden;
 }
 
+/* Fixed rows: when full screen hides the toolbar and the status line, the picture
+   keeps the 1fr row instead of sliding into the first one, which has no height. */
+.bar { grid-row: 1; }
+.stage { grid-row: 2; }
+.status { grid-row: 3; }
+
 .bar {
   display: flex;
   align-items: center;

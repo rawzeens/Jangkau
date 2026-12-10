@@ -70,6 +70,19 @@
     return [...heldCodes].filter((code) => Object.prototype.hasOwnProperty.call(MODIFIER_FLAGS, code) && mods[MODIFIER_FLAGS[code]] === false);
   }
 
+  // Mouse buttons as this protocol numbers them (0 left, 1 middle, 2 right) and the
+  // bit each one has in a pointer event's `buttons` (1 left, 2 right, 4 middle).
+  const BUTTON_BITS = Object.freeze({ 0: 1, 1: 4, 2: 2 });
+
+  // Buttons still held down for the remote computer although `buttons`, the newest
+  // state from this system, says they are up: their mouse-up never arrived. Left held,
+  // every move becomes a drag there and selects whatever the pointer passes over.
+  // A state that is not a number proves nothing and releases nothing.
+  function staleButtons(heldButtons, buttons) {
+    if (!Number.isInteger(buttons) || buttons < 0) return [];
+    return [...heldButtons].filter((b) => Object.prototype.hasOwnProperty.call(BUTTON_BITS, b) && (buttons & BUTTON_BITS[b]) === 0);
+  }
+
   function formatId(id) {
     return String(id || "")
       .replace(/\D/g, "")
@@ -140,7 +153,9 @@
     FILE_CHUNK: 64 * 1024,
     QUALITY,
     DENY_TEXT,
+    BUTTON_BITS,
     formatId,
+    staleButtons,
     staleModifiers,
     startKbps,
     tuneVideoSdp,

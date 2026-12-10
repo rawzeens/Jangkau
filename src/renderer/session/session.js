@@ -556,11 +556,12 @@ els.cmdCtrl.addEventListener("click", () => {
   renderHeader();
 });
 els.fullscreen.addEventListener("click", () => api.fullscreen());
-api.onFullScreen((on) => {
+function showFullScreen(on) {
   els.body.classList.toggle("fullscreen", Boolean(on));
   els.body.classList.remove("peek");
   els.fullscreen.textContent = on ? "Exit full screen" : "Full screen";
-});
+}
+api.onFullScreen(showFullScreen);
 els.disconnect.addEventListener("click", () => {
   send({ t: "bye" });
   setTimeout(() => api.close(), 150);
@@ -787,6 +788,17 @@ async function runTest() {
   els.quality.dispatchEvent(new Event("change"));
   await sleep(1500);
   const after = await readStats().catch(() => null);
+  // The full-screen layout: the picture must fill the window, also while the toolbar peeks in.
+  const size = (el) => {
+    const rect = el.getBoundingClientRect();
+    return [Math.round(rect.width), Math.round(rect.height)];
+  };
+  showFullScreen(true);
+  const fullScreen = { window: [window.innerWidth, window.innerHeight], stage: size(els.stage), video: size(els.video) };
+  els.body.classList.add("peek");
+  fullScreen.peekStage = size(els.stage);
+  fullScreen.peekBar = size($("#bar"));
+  showFullScreen(false);
   api.testReport({
     ok: Boolean(before && before.frames >= 10 && files && files[0] && files[0].ok),
     accepted,
@@ -796,6 +808,7 @@ async function runTest() {
     quality: els.quality.value,
     keysStillHeld,
     hostStats,
+    fullScreen,
     files
   });
 }

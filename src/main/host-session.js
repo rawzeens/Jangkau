@@ -187,7 +187,7 @@ class HostSessions {
         test: Boolean(this.test),
         // Shaped like a macOS alert: icon, title, stacked buttons.
         width: 300,
-        height: 384,
+        height: 330,
         frame: false,
         resizable: false,
         minimizable: false,

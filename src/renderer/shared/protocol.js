@@ -51,6 +51,25 @@
     return { text: text.join(" "), ms: now.length ? 0 : 6000 };
   }
 
+  const MODIFIER_FLAGS = Object.freeze({
+    ShiftLeft: "shift",
+    ShiftRight: "shift",
+    ControlLeft: "ctrl",
+    ControlRight: "ctrl",
+    AltLeft: "alt",
+    AltRight: "alt",
+    MetaLeft: "meta",
+    MetaRight: "meta"
+  });
+
+  // Modifiers still held down for the remote computer although the newest event from
+  // this system says they are up: their key-up never arrived, so they must be let go.
+  // A flag that is missing (not false) proves nothing and releases nothing.
+  function staleModifiers(heldCodes, mods) {
+    if (!mods || typeof mods !== "object") return [];
+    return [...heldCodes].filter((code) => Object.prototype.hasOwnProperty.call(MODIFIER_FLAGS, code) && mods[MODIFIER_FLAGS[code]] === false);
+  }
+
   function formatId(id) {
     return String(id || "")
       .replace(/\D/g, "")
@@ -122,6 +141,7 @@
     QUALITY,
     DENY_TEXT,
     formatId,
+    staleModifiers,
     startKbps,
     tuneVideoSdp,
     warningNotice

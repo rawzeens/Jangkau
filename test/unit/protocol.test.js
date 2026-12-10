@@ -77,3 +77,17 @@ test("warningNotice keeps the warnings still open after one is allowed, and igno
   assert.strictEqual(shown.ms, 0);
   assert.strictEqual(P.warningNotice(["__proto__", "toString", 5], ["constructor"], true), null);
 });
+
+test("staleModifiers lets go of modifiers the system reports as up", () => {
+  const held = new Map([["ShiftLeft", "ShiftLeft"], ["MetaLeft", "ControlLeft"], ["KeyA", "KeyA"], ["CapsLock", "CapsLock"]]);
+  assert.deepStrictEqual(P.staleModifiers(held.keys(), { shift: false, ctrl: false, alt: false, meta: true }), ["ShiftLeft"]);
+  assert.deepStrictEqual(P.staleModifiers(held.keys(), { shift: false, ctrl: false, alt: false, meta: false }), ["ShiftLeft", "MetaLeft"]);
+  assert.deepStrictEqual(P.staleModifiers(held.keys(), { shift: true, ctrl: true, alt: true, meta: true }), []);
+});
+
+test("staleModifiers releases nothing without proof", () => {
+  const held = ["ShiftLeft", "AltRight"];
+  assert.deepStrictEqual(P.staleModifiers(held, undefined), []);
+  assert.deepStrictEqual(P.staleModifiers(held, {}), []);
+  assert.deepStrictEqual(P.staleModifiers(["CapsLock", "Fn", "toString"], { shift: false }), []);
+});

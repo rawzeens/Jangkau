@@ -3,6 +3,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const os = require("os");
 
 const PEER_PREFIX = "jangkau-";
 const ID_PATTERN = /^\d{9}$/;
@@ -98,11 +99,17 @@ function createStore(dir) {
   return { file, load, get, update, addRecent, removeRecent };
 }
 
+// The name other computers see: the one set in Settings, else the Mac or PC name.
+function deviceName(c) {
+  return (c && c.deviceName) || os.hostname().replace(/\.local$/i, "");
+}
+
 module.exports = {
   DEFAULTS,
   ID_PATTERN,
   PEER_PREFIX,
   createStore,
+  deviceName,
   formatId,
   generateId,
   merge,

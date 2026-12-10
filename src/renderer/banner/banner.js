@@ -2,6 +2,7 @@
 
 const who = document.querySelector("#who");
 const detail = document.querySelector("#detail");
+const time = document.querySelector("#time");
 const stop = document.querySelector("#stop");
 let startedAt = Date.now();
 let state = null;
@@ -16,11 +17,9 @@ function elapsed() {
 function render() {
   if (!state) return;
   who.textContent = `${state.viewerName} is ${state.control ? "controlling" : "viewing"} this computer`;
-  const parts = [];
-  if (state.formattedViewerId) parts.push(`ID ${state.formattedViewerId}`);
-  parts.push(state.via === "password" ? "unattended password" : "accepted here");
-  parts.push(elapsed());
-  detail.textContent = parts.join(" · ");
+  const how = state.via === "password" ? "Signed in with the unattended password" : "Accepted here";
+  detail.textContent = state.formattedViewerId ? `${how} from ID ${state.formattedViewerId}` : how;
+  time.textContent = elapsed();
   stop.hidden = !state.control;
 }
 

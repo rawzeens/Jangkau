@@ -1,11 +1,13 @@
-body { background: var(--panel); border-top: 4px solid var(--accent); -webkit-app-region: drag; }
-main { padding: 18px 24px 22px; }
-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
-.brand { font-family: var(--display); font-weight: 700; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; }
+body { display: flex; flex-direction: column; -webkit-app-region: drag; }
+main { flex: 1; padding: 18px 26px 20px; }
+header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+.brand { font-family: var(--display); font-weight: 700; font-size: 14px; }
 .timer { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.eyebrow { margin: 0 0 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
-h1 { margin: 0 0 6px; font-family: var(--display); font-weight: 700; font-size: 21px; line-height: 1.25; overflow-wrap: anywhere; }
-.meta { margin: 0 0 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+h1 { margin: 0 0 8px; font-size: 21px; line-height: 1.25; overflow-wrap: anywhere; }
+.meta { margin: 0 0 12px; font-size: 14px; }
+.meta .id { font-size: 15px; }
 .hint { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
 .actions { display: flex; gap: 8px; -webkit-app-region: no-drag; }
 .actions button { flex: 1; }
+.countdown { height: 4px; background: var(--ink); transform-origin: left; animation: drain linear forwards; flex: none; }
+@keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }

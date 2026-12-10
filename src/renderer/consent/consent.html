@@ -13,7 +13,6 @@
       <span class="brand">Jangkau</span>
       <span class="timer" id="timer"></span>
     </header>
-    <p class="eyebrow">Incoming connection</p>
     <h1><span id="name">Someone</span> wants to reach this computer</h1>
     <p class="meta" id="meta"></p>
     <p class="hint">Only accept if you know who this is. You can end the session at any time from the bar at the top of the screen.</p>
@@ -23,6 +22,8 @@
       <button class="danger" id="deny">Decline</button>
     </div>
   </main>
+  <!-- Runs out over the time left before the request is declined. -->
+  <div class="countdown" id="countdown" aria-hidden="true"></div>
   <script src="consent.js"></script>
 </body>
 </html>

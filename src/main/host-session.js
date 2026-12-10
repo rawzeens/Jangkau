@@ -507,7 +507,7 @@ class HostSessions {
   showBanner() {
     this.hideBanner();
     const area = screen.getPrimaryDisplay().workArea;
-    const width = 560;
+    const width = 660;
     const banner = windows.create({
       page: ["banner", "banner.html"],
       preload: "banner.js",

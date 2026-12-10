@@ -66,6 +66,8 @@ function send(msg) {
 
 function overlay(eyebrow, title, text, actions = []) {
   els.ovEyebrow.textContent = eyebrow;
+  // "Not connected" over a title that already says so would only repeat it.
+  els.ovEyebrow.hidden = !eyebrow || eyebrow === title;
   els.ovTitle.textContent = title;
   els.ovText.textContent = text || "";
   els.ovActions.replaceChildren(
@@ -104,6 +106,7 @@ function fail(title, text) {
   releaseHeld();
   stopStats();
   setDot("offline");
+  if (!host) els.hostName.textContent = "Not connected";
   api.disconnected();
   try {
     if (call) call.close();
@@ -149,7 +152,7 @@ function renderDisplays(displays, current) {
     ...displays.map((d) => {
       const option = document.createElement("option");
       option.value = d.id;
-      option.textContent = `${d.label} · ${d.width}×${d.height}`;
+      option.textContent = `${d.label}, ${d.width}×${d.height}`;
       return option;
     })
   );
@@ -727,16 +730,21 @@ function startStats() {
     if (!s) return;
     const h = hostStats;
     const limits = { bandwidth: "slowed by the network", cpu: "slowed by the other computer's processor" };
-    els.stats.textContent = [
+    const parts = [
       s.rtt !== null ? `${s.rtt} ms` : null,
       s.fps ? `${Math.round(s.fps)} fps` : null,
       s.width ? `${s.width}×${s.height}` : null,
       s.relay ? "relayed" : "direct",
       h && h.codec ? `${h.codec}${h.hardware ? " hw" : ""}` : null,
       h && limits[h.limit] ? limits[h.limit] : null
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    ].filter(Boolean);
+    els.stats.replaceChildren(
+      ...parts.map((part) => {
+        const span = document.createElement("span");
+        span.textContent = part;
+        return span;
+      })
+    );
     els.stats.title = [
       h ? `Encoder: ${h.codec || "?"} ${h.encoder || "?"}${h.hardware ? " (hardware)" : ""}, ${h.encodeMs} ms per frame` : null,
       h ? `Sending ${h.kbps} of ${h.availableKbps} kbit/s available, ${h.fps} fps, limited by ${h.limit}` : null,

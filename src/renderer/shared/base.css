@@ -4,22 +4,24 @@
 @font-face { font-family: "Poppins"; font-weight: 500; font-display: block; src: url("../fonts/poppins-latin-500-normal.woff2") format("woff2"); }
 @font-face { font-family: "Poppins"; font-weight: 600; font-display: block; src: url("../fonts/poppins-latin-600-normal.woff2") format("woff2"); }
 
+/* Jangkau's look: this computer is paper, the other computer is ink, and every ID
+   you read out or check carries a stroke of marker. Green is a line that is ready,
+   red means someone is on this computer right now. */
 :root {
-  --ink: #111418;
-  --ink-2: #2a3038;
-  --muted: #5d6673;
-  --faint: #8a929d;
-  --line: #d8dce2;
-  --line-strong: #b9c0c9;
-  --bg: #eef0f3;
-  --panel: #ffffff;
-  --accent: #1f4fff;
-  --accent-press: #1638c4;
-  --accent-soft: #e6ecff;
-  --ok: #13804a;
-  --warn: #a65400;
-  --bad: #c42b1f;
-  --radius: 6px;
+  --paper: #ffffff;
+  --ink: #000000;
+  --muted: #5f5f5f;
+  --rule: #e2e2e2;
+  --field: #f2f2f2;
+  --marker: #ffe03a;
+  --ready: #0e9f5b;
+  --waiting: #b27a00;
+  --live: #d0180d;
+  --night-text: #f2f2f2;
+  --night-muted: #a3a3a3;
+  --night-rule: #2a2a2a;
+  --night-field: #141414;
+  --radius: 4px;
   --display: "Montserrat", "Segoe UI", system-ui, sans-serif;
   --body: "Poppins", "Segoe UI", system-ui, sans-serif;
 }
@@ -31,43 +33,69 @@ html, body {
   height: 100%;
   font-family: var(--body);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.5;
   color: var(--ink);
+  background: var(--paper);
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
+
+h1, h2, h3 { font-family: var(--display); font-weight: 700; margin: 0; line-height: 1.2; }
 
 button, input, select { font: inherit; color: inherit; }
 
 button {
   cursor: pointer;
-  border: 1px solid var(--line-strong);
-  background: var(--panel);
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
   border-radius: var(--radius);
   padding: 7px 14px;
   font-weight: 500;
+  white-space: nowrap;
 }
-button:hover { border-color: var(--ink-2); }
+button:hover { background: var(--field); }
 button:active { transform: translateY(1px); }
-button:disabled { opacity: 0.45; cursor: default; transform: none; }
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-button.primary:hover { background: var(--accent-press); border-color: var(--accent-press); }
-button.danger { color: var(--bad); }
-button.danger:hover { border-color: var(--bad); }
-button.link { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 500; }
-button.link:hover { text-decoration: underline; }
+button:disabled { opacity: 0.4; cursor: default; transform: none; }
+button.primary { background: var(--ink); color: var(--paper); }
+button.primary:hover { background: #2b2b2b; }
+button.danger { color: var(--live); border-color: var(--live); }
+button.danger:hover { background: #fdeceb; }
+button.link {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+button.link:hover { background: none; text-decoration-thickness: 2px; }
 
 input[type="text"], input[type="password"], input[type="number"], select {
   width: 100%;
-  border: 1px solid var(--line-strong);
+  border: 1px solid #bdbdbd;
   border-radius: var(--radius);
-  background: var(--panel);
+  background: var(--paper);
   padding: 8px 10px;
   user-select: text;
 }
-input:focus-visible, select:focus-visible, button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
+
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+input:focus-visible, select:focus-visible { outline-offset: 0; }
+
+/* A Jangkau ID: Montserrat figures with a stroke of marker under them. */
+.id {
+  font-family: var(--display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  padding: 0 0.14em;
+  background: linear-gradient(transparent 50%, var(--marker) 50%, var(--marker) 90%, transparent 90%);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  white-space: nowrap;
 }
 
 .dot {
@@ -75,11 +103,15 @@ input:focus-visible, select:focus-visible, button:focus-visible {
   width: 8px;
   height: 8px;
   border-radius: 1px;
-  background: var(--faint);
+  background: var(--muted);
   flex: none;
 }
-.dot.online { background: var(--ok); }
-.dot.connecting { background: var(--warn); }
-.dot.offline { background: var(--bad); }
+.dot.online { background: var(--ready); }
+.dot.connecting { background: var(--waiting); }
+.dot.offline { background: var(--live); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
 
 [hidden] { display: none !important; }

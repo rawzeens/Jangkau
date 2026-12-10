@@ -434,6 +434,7 @@ els.video.addEventListener("pointerdown", (event) => {
   els.video.setPointerCapture(event.pointerId);
   setCapture(true);
   flushMove();
+  releaseStaleModifiers(modsOf(event));
   send({ t: "in", a: "down", b: event.button, ...p });
 });
 
@@ -442,6 +443,7 @@ els.video.addEventListener("pointerup", (event) => {
   const p = point(event, true);
   if (!p) return;
   flushMove();
+  releaseStaleModifiers(modsOf(event));
   send({ t: "in", a: "up", b: event.button, ...p });
 });
 
@@ -451,6 +453,7 @@ els.video.addEventListener(
     if (!canControl()) return;
     event.preventDefault();
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1;
+    releaseStaleModifiers(modsOf(event));
     send({ t: "in", a: "wheel", dx: event.deltaX * unit, dy: event.deltaY * unit });
   },
   { passive: false }
@@ -475,8 +478,23 @@ const MODIFIER_CODES = new Set([
   "MetaLeft", "MetaRight", "CapsLock", "Fn", "FnLock"
 ]);
 
-api.onKey(({ code, down }) => {
+function modsOf(event) {
+  return { shift: event.shiftKey, ctrl: event.ctrlKey, alt: event.altKey, meta: event.metaKey };
+}
+
+// Every key and mouse event says which modifiers are really down here. One still held
+// for the remote computer lost its key-up (focus moved mid-shortcut, say); left alone it
+// makes everything typed there come out in capitals or as ⌘ shortcuts.
+function releaseStaleModifiers(mods) {
+  for (const code of P.staleModifiers(held.keys(), mods)) {
+    send({ t: "in", a: "key", code: held.get(code), down: false });
+    held.delete(code);
+  }
+}
+
+api.onKey(({ code, down, mods }) => {
   if (!canControl() || !capturing) return;
+  if (!MODIFIER_CODES.has(code)) releaseStaleModifiers(mods);
   if (down) {
     const sent = held.get(code) || mapCode(code);
     held.set(code, sent);

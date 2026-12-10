@@ -104,7 +104,8 @@ Then repeat **step 5**.
 | What you see | Why | Fix |
 |---|---|---|
 | Viewer: **Screen not shared** | Screen Recording is off on the other Mac, Jangkau was not reopened after switching it on, or the Mac was updated | Step 5 on the other Mac; after an update, first run the two `tccutil` lines from *Updating* |
-| Viewer sees the screen, but mouse and keyboard do nothing | Accessibility is off on the other Mac | Step 5, Accessibility |
+| Viewer: *The remote Mac has not allowed Accessibility*, and mouse and keyboard do nothing | Accessibility is off on the other Mac, or it was on before an update and macOS now ignores it | Step 5 on the other Mac. If Jangkau already shows as on, select it, click **−**, and add it again with **+**. The message goes away by itself within a few seconds |
+| Typing on the other Mac comes out in capitals, or clicks open menus | Jangkau 0.1.1 or older left Shift, ⌘ or Ctrl held down there | Update both Macs. Ending the session lets go of every key |
 | Viewer: **ID not reachable** | Jangkau is not running, is offline, or the Mac is asleep | On the other Mac, check step 4 and step 7 |
 | Viewer: **No answer** or *Nobody answered* | Nobody clicked the prompt within 30 seconds, or Jangkau there quit | Try again with someone at the other Mac, or use unattended access |
 | Works on the same Wi-Fi but not between different networks | The network blocks direct connections | Add a TURN relay in Settings → **Connection server** → **TURN relay** on both computers |

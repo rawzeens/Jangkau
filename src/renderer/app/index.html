@@ -9,10 +9,7 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand">
-      <img src="../icons/mark.svg" alt="" width="22" height="22">
-      <span>Jangkau</span>
-    </div>
+    <span class="brand">Jangkau</span>
     <nav>
       <button class="tab" data-view="home" aria-current="page">Connect</button>
       <button class="tab" data-view="settings">Settings</button>
@@ -26,25 +23,26 @@
 
   <div class="strip live" id="liveStrip" hidden>
     <span class="square" aria-hidden="true"></span>
-    <span id="liveText"></span>
+    <span class="live-text" id="liveText"></span>
     <button id="liveStop">Stop control</button>
     <button class="danger" id="liveEnd">End session</button>
   </div>
 
   <main id="home" class="view home">
-    <section class="panel me">
-      <p class="label">This computer</p>
+    <!-- This computer on paper, the other computer in ink: the two ends of a session. -->
+    <section class="here" aria-labelledby="hereTitle">
+      <h2 id="hereTitle">This computer</h2>
       <div class="id-row">
-        <output class="my-id" id="myId">--- --- ---</output>
+        <output class="my-id id" id="myId">--- --- ---</output>
         <button id="copyId">Copy</button>
       </div>
       <p class="status"><span class="dot connecting" id="statusDot"></span><span id="statusText">Connecting to the server</span></p>
-      <p class="hint">Give this ID to the person who should reach this computer. You decide each time whether they may only watch or also take control.</p>
+      <p class="hint">Read this number to the person who should reach this computer. Each time, you decide whether they may only watch or also take control.</p>
 
       <div class="block">
         <div class="block-head">
           <div>
-            <h2>Unattended access</h2>
+            <h3>Unattended access</h3>
             <p class="sub" id="unattendedText">Off. Someone has to accept every request here.</p>
           </div>
           <button id="unattendedToggle">Set password</button>
@@ -61,7 +59,7 @@
       </div>
 
       <div class="block" id="permBlock" hidden>
-        <h2>macOS permissions</h2>
+        <h3>macOS permissions</h3>
         <ul class="perms">
           <li>
             <span><strong>Screen Recording</strong><em>Needed to show this screen</em></span>
@@ -78,10 +76,10 @@
       </div>
     </section>
 
-    <section class="panel reach">
-      <p class="label">Reach another computer</p>
+    <section class="there" aria-labelledby="thereTitle">
+      <h2 id="thereTitle">Reach another computer</h2>
       <form id="connectForm" autocomplete="off">
-        <label class="field-label" for="remoteId">Remote ID</label>
+        <label class="field-label" for="remoteId">Its Jangkau ID</label>
         <input class="remote-id" id="remoteId" type="text" inputmode="numeric" placeholder="000 000 000" maxlength="11" spellcheck="false">
         <button type="button" class="link small" id="pwReveal">Use an unattended password</button>
         <div id="pwRow" hidden>
@@ -89,13 +87,11 @@
           <input id="remotePw" type="password" autocomplete="off" maxlength="128">
         </div>
         <p class="error" id="connectError" hidden></p>
-        <button type="submit" class="primary wide" id="connectBtn">Connect</button>
+        <button type="submit" class="go" id="connectBtn">Connect</button>
       </form>
 
       <div class="recents">
-        <div class="recents-head">
-          <h2>Recent</h2>
-        </div>
+        <h3>Recent</h3>
         <ul id="recentList"></ul>
         <p class="sub empty" id="recentEmpty">Computers you reach will show up here.</p>
       </div>

@@ -16,6 +16,16 @@ const log = require("../log");
 
 const WHEEL_STEP = 1.2; // Windows: 120 wheel units per notch ≈ 100 CSS pixels
 
+// A key held longer than this without a repeat from the viewer is let go: a lost
+// key-up must not leave Enter (or anything else) pressed on this computer.
+// Viewers repeat a held key well within this (macOS at most every 1.8 s, Windows 1 s).
+const STUCK_KEY_MS = 2000;
+// Modifiers don't repeat while held, and holding Shift or ⌘ during a drag is normal.
+const MODIFIER_CODES = new Set([
+  "ShiftLeft", "ShiftRight", "ControlLeft", "ControlRight", "AltLeft", "AltRight",
+  "MetaLeft", "MetaRight", "CapsLock", "Fn", "FnLock"
+]);
+
 function clamp01(value) {
   const number = Number(value);
   if (!Number.isFinite(number)) return null;
@@ -33,6 +43,7 @@ class InputInjector {
     this.queue = [];
     this.wheelRest = { x: 0, y: 0 };
     this.lastError = "";
+    this.keyTimers = new Map();
   }
 
   supported() {
@@ -85,6 +96,7 @@ class InputInjector {
   }
 
   stop() {
+    this.clearKeyTimers();
     if (!this.proc) return;
     try {
       this.proc.stdin.end("R\n");
@@ -165,14 +177,35 @@ class InputInjector {
       case "key": {
         const mapped = keymap.lookup(this.platform, msg.code);
         if (mapped === null) return;
-        const down = msg.down ? 1 : 0;
-        if (Array.isArray(mapped)) this.write(`K ${mapped[0]} ${down} ${mapped[1]}`);
-        else this.write(`K ${mapped} ${down}`);
+        const line = (down) => (Array.isArray(mapped) ? `K ${mapped[0]} ${down} ${mapped[1]}` : `K ${mapped} ${down}`);
+        this.write(line(msg.down ? 1 : 0));
+        this.watchKey(msg.code, Boolean(msg.down), () => this.write(line(0)));
         break;
       }
       default:
         break;
     }
+  }
+
+  watchKey(code, down, release) {
+    clearTimeout(this.keyTimers.get(code));
+    this.keyTimers.delete(code);
+    if (!down || MODIFIER_CODES.has(code)) return;
+    this.keyTimers.set(
+      code,
+      setTimeout(() => {
+        this.keyTimers.delete(code);
+        log.warn(`released ${code}: no key-up or repeat from the viewer for ${STUCK_KEY_MS} ms`);
+        release();
+      }, STUCK_KEY_MS)
+    );
+    const timer = this.keyTimers.get(code);
+    if (timer && typeof timer.unref === "function") timer.unref();
+  }
+
+  clearKeyTimers() {
+    for (const timer of this.keyTimers.values()) clearTimeout(timer);
+    this.keyTimers.clear();
   }
 
   // Browsers report wheel motion in CSS pixels, positive = down/right.
@@ -194,6 +227,7 @@ class InputInjector {
   }
 
   releaseAll() {
+    this.clearKeyTimers();
     this.wheelRest = { x: 0, y: 0 };
     if (this.fakeLogFile || this.proc) this.write("R");
   }
@@ -206,4 +240,4 @@ function helperPathFor({ platform, isPackaged, resourcesPath, appRoot }) {
   return isPackaged ? path.join(resourcesPath, "input", "jangkau-input") : path.join(appRoot, "build", "helper", "jangkau-input");
 }
 
-module.exports = { InputInjector, helperPathFor };
+module.exports = { InputInjector, STUCK_KEY_MS, helperPathFor };

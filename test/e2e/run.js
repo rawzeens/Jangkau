@@ -105,6 +105,13 @@ const SCENARIOS = {
       const firstMove = run.input.findIndex((l) => l.startsWith("M "));
       assert.ok(enterDown >= 0 && enterUp > enterDown, "Enter pressed and released");
       assert.ok(enterUp < firstMove, "Enter released right away, not by the stuck-key timer");
+      // Shift's key-up was lost; the next key, typed without Shift, lets go of it first.
+      const [shift, keyB] = process.platform === "darwin" ? ["56", "11"] : ["160", "66"];
+      const shiftDown = run.input.findIndex((l) => l.startsWith(`K ${shift} 1`));
+      const shiftUp = run.input.findIndex((l) => l.startsWith(`K ${shift} 0`));
+      const bDown = run.input.findIndex((l) => l.startsWith(`K ${keyB} 1`));
+      assert.ok(shiftDown >= 0 && shiftUp > shiftDown, "Shift pressed and released");
+      assert.ok(bDown > shiftUp && bDown < firstMove, "Shift released before B, without waiting for anything else");
       assert.deepEqual(run.received, ["jangkau-test.bin"]);
       assert.ok(fs.readFileSync(path.join(run.downloads, "jangkau-test.bin")).equals(expectedFileBytes()), "file arrived intact");
       assert.equal(r.quality, "low");

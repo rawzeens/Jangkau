@@ -84,7 +84,14 @@ class ViewerSessions {
       if (!state.capture || !state.connected) return;
       if (input.type !== "keyDown" && input.type !== "keyUp") return;
       if (!input.code) return;
-      win.webContents.send("session:key", { code: input.code, down: input.type === "keyDown", repeat: Boolean(input.isAutoRepeat) });
+      win.webContents.send("session:key", {
+        code: input.code,
+        down: input.type === "keyDown",
+        repeat: Boolean(input.isAutoRepeat),
+        // Which modifiers this system says are down right now; the page uses it to
+        // let go of a modifier whose key-up was lost.
+        mods: { shift: Boolean(input.shift), ctrl: Boolean(input.control), alt: Boolean(input.alt), meta: Boolean(input.meta) }
+      });
     });
     win.on("blur", () => {
       if (!win.isDestroyed()) win.webContents.send("session:blur");
@@ -169,13 +176,23 @@ class ViewerSessions {
   // Test only: real key presses through the window, as a keyboard would send them.
   async testKeys(webContents) {
     if (!this.test) return false;
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 60));
     for (const keyCode of ["Enter", "a"]) {
       webContents.sendInputEvent({ type: "keyDown", keyCode });
       webContents.sendInputEvent({ type: "char", keyCode });
-      await new Promise((resolve) => setTimeout(resolve, 60));
+      await wait();
       webContents.sendInputEvent({ type: "keyUp", keyCode });
-      await new Promise((resolve) => setTimeout(resolve, 60));
+      await wait();
     }
+    // Shift goes down and its key-up is lost (focus left in the middle of a shortcut,
+    // say). The next key arrives without Shift, which must let go of it remotely.
+    webContents.sendInputEvent({ type: "keyDown", keyCode: "Shift", modifiers: ["shift"] });
+    await wait();
+    webContents.sendInputEvent({ type: "keyDown", keyCode: "b" });
+    webContents.sendInputEvent({ type: "char", keyCode: "b" });
+    await wait();
+    webContents.sendInputEvent({ type: "keyUp", keyCode: "b" });
+    await wait();
     return true;
   }
 

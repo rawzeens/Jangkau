@@ -812,11 +812,17 @@ async function runTest() {
   // Keys through the real window path first: Enter and A, each pressed and released.
   // Turning capture off releases held keys, so look before that: none may be left.
   let keysStillHeld = null;
+  let buttonsStillHeld = null;
   if (control) {
     setCapture(true);
     await api.testKeys();
     await sleep(300);
     keysStillHeld = [...held.keys()];
+    // Then the mouse: pressed in the picture, its release lost, moved again.
+    const rect = els.video.getBoundingClientRect();
+    await api.testMouse(Math.round(rect.left + rect.width * 0.3), Math.round(rect.top + rect.height * 0.3));
+    await sleep(300);
+    buttonsStillHeld = [...heldButtons];
     setCapture(false);
   }
   send({ t: "in", a: "move", x: 0.5, y: 0.5 });
@@ -853,6 +859,7 @@ async function runTest() {
     statsAfter: after,
     quality: els.quality.value,
     keysStillHeld,
+    buttonsStillHeld,
     hostStats,
     fullScreen,
     files

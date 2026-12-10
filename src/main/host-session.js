@@ -185,15 +185,16 @@ class HostSessions {
         page: ["consent", "consent.html"],
         preload: "consent.js",
         test: Boolean(this.test),
-        width: 440,
-        height: 296,
+        // Shaped like a macOS alert: icon, title, stacked buttons.
+        width: 300,
+        height: 330,
         frame: false,
         resizable: false,
         minimizable: false,
         maximizable: false,
         fullscreenable: false,
         alwaysOnTop: true,
-        backgroundColor: "#ffffff",
+        backgroundColor: windows.background("#ececec", "#323232"),
         title: "Jangkau: connection request"
       });
       win.setAlwaysOnTop(true, "screen-saver");
@@ -507,13 +508,13 @@ class HostSessions {
   showBanner() {
     this.hideBanner();
     const area = screen.getPrimaryDisplay().workArea;
-    const width = 660;
+    const width = 580;
     const banner = windows.create({
       page: ["banner", "banner.html"],
       preload: "banner.js",
       test: Boolean(this.test),
       width,
-      height: 48,
+      height: 46,
       x: Math.round(area.x + (area.width - width) / 2),
       y: area.y + 8,
       frame: false,
@@ -525,7 +526,8 @@ class HostSessions {
       skipTaskbar: true,
       alwaysOnTop: true,
       hasShadow: true,
-      backgroundColor: "#111418",
+      // Dark in light and dark mode, like the system's own screen-sharing indicator.
+      backgroundColor: "#1f1f1f",
       title: "Jangkau session"
     });
     // Visible to the person here, left out of the picture sent to the viewer.

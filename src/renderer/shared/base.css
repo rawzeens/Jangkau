@@ -1,29 +1,45 @@
-@font-face { font-family: "Montserrat"; font-weight: 600; font-display: block; src: url("../fonts/montserrat-latin-600-normal.woff2") format("woff2"); }
-@font-face { font-family: "Montserrat"; font-weight: 700; font-display: block; src: url("../fonts/montserrat-latin-700-normal.woff2") format("woff2"); }
-@font-face { font-family: "Poppins"; font-weight: 400; font-display: block; src: url("../fonts/poppins-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "Poppins"; font-weight: 500; font-display: block; src: url("../fonts/poppins-latin-500-normal.woff2") format("woff2"); }
-@font-face { font-family: "Poppins"; font-weight: 600; font-display: block; src: url("../fonts/poppins-latin-600-normal.woff2") format("woff2"); }
-
-/* Jangkau's look: this computer is paper, the other computer is ink, and every ID
-   you read out or check carries a stroke of marker. Green is a line that is ready,
-   red means someone is on this computer right now. */
+/* Native look: the system font, the system accent colour (set by the main process),
+   Apple's system colours, and light or dark appearance as the computer is set. */
 :root {
-  --paper: #ffffff;
-  --ink: #000000;
-  --muted: #5f5f5f;
-  --rule: #e2e2e2;
-  --field: #f2f2f2;
-  --marker: #ffe03a;
-  --ready: #0e9f5b;
-  --waiting: #b27a00;
-  --live: #d0180d;
-  --night-text: #f2f2f2;
-  --night-muted: #a3a3a3;
-  --night-rule: #2a2a2a;
-  --night-field: #141414;
-  --radius: 4px;
-  --display: "Montserrat", "Segoe UI", system-ui, sans-serif;
-  --body: "Poppins", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light dark;
+  --accent: #007aff;
+  --text: rgba(0, 0, 0, 0.85);
+  --secondary: rgba(0, 0, 0, 0.5);
+  --tertiary: rgba(0, 0, 0, 0.25);
+  --separator: rgba(0, 0, 0, 0.1);
+  --window: #ececec;
+  --content: #ffffff;
+  --sidebar: #e8e8e8;
+  --group: rgba(0, 0, 0, 0.03);
+  --group-line: rgba(0, 0, 0, 0.08);
+  --control: #ffffff;
+  --control-line: rgba(0, 0, 0, 0.12);
+  --hover: rgba(0, 0, 0, 0.05);
+  --selected: rgba(0, 0, 0, 0.09);
+  --green: #34c759;
+  --orange: #ff9500;
+  --red: #ff3b30;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: rgba(255, 255, 255, 0.85);
+    --secondary: rgba(255, 255, 255, 0.55);
+    --tertiary: rgba(255, 255, 255, 0.25);
+    --separator: rgba(255, 255, 255, 0.1);
+    --window: #323232;
+    --content: #1e1e1e;
+    --sidebar: #2a2a2a;
+    --group: rgba(255, 255, 255, 0.04);
+    --group-line: rgba(255, 255, 255, 0.08);
+    --control: rgba(255, 255, 255, 0.14);
+    --control-line: rgba(255, 255, 255, 0.06);
+    --hover: rgba(255, 255, 255, 0.06);
+    --selected: rgba(255, 255, 255, 0.11);
+    --green: #30d158;
+    --orange: #ff9f0a;
+    --red: #ff453a;
+  }
 }
 
 * { box-sizing: border-box; }
@@ -31,84 +47,108 @@
 html, body {
   margin: 0;
   height: 100%;
-  font-family: var(--body);
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--ink);
-  background: var(--paper);
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.38;
+  color: var(--text);
   -webkit-font-smoothing: antialiased;
   user-select: none;
+  cursor: default;
 }
 
-h1, h2, h3 { font-family: var(--display); font-weight: 700; margin: 0; line-height: 1.2; }
+h1, h2, h3 { margin: 0; font-weight: 600; }
 
 button, input, select { font: inherit; color: inherit; }
 
+/* Push buttons */
 button {
-  cursor: pointer;
-  border: 1px solid var(--ink);
-  background: var(--paper);
-  color: var(--ink);
-  border-radius: var(--radius);
-  padding: 7px 14px;
-  font-weight: 500;
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 12px;
+  min-height: 22px;
+  background: var(--control);
+  box-shadow: 0 0 0 0.5px var(--control-line), 0 0.5px 1.5px rgba(0, 0, 0, 0.12);
+  font-weight: 400;
   white-space: nowrap;
 }
-button:hover { background: var(--field); }
-button:active { transform: translateY(1px); }
-button:disabled { opacity: 0.4; cursor: default; transform: none; }
-button.primary { background: var(--ink); color: var(--paper); }
-button.primary:hover { background: #2b2b2b; }
-button.danger { color: var(--live); border-color: var(--live); }
-button.danger:hover { background: #fdeceb; }
-button.link {
-  border: 0;
-  background: none;
-  padding: 0;
-  font-weight: 500;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-}
-button.link:hover { background: none; text-decoration-thickness: 2px; }
+button:active { filter: brightness(0.94); }
+button:disabled { opacity: 0.45; filter: none; }
+button.primary { background: var(--accent); color: #fff; box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.2); }
+button.destructive { color: var(--red); }
+button.plain { background: none; box-shadow: none; padding: 0; min-height: 0; color: var(--accent); }
+button.plain:active { filter: none; opacity: 0.7; }
 
+/* Text fields and pop-up menus */
 input[type="text"], input[type="password"], input[type="number"], select {
   width: 100%;
-  border: 1px solid #bdbdbd;
-  border-radius: var(--radius);
-  background: var(--paper);
-  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 8px;
+  background: var(--control);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.2), inset 0 0.5px 0 rgba(0, 0, 0, 0.06);
   user-select: text;
+  cursor: text;
 }
-input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
+select { cursor: default; }
+input::placeholder { color: var(--tertiary); }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); margin: 0; }
 
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-input:focus-visible, select:focus-visible { outline-offset: 0; }
+:focus { outline: none; }
+:focus-visible { box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--accent) 45%, transparent); }
+button:focus-visible { box-shadow: 0 0 0 0.5px var(--control-line), 0 0 0 3.5px color-mix(in srgb, var(--accent) 45%, transparent); }
 
-/* A Jangkau ID: Montserrat figures with a stroke of marker under them. */
-.id {
-  font-family: var(--display);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.03em;
-  padding: 0 0.14em;
-  background: linear-gradient(transparent 50%, var(--marker) 50%, var(--marker) 90%, transparent 90%);
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-  white-space: nowrap;
+/* System Settings switch, on a real checkbox */
+input.switch {
+  appearance: none;
+  width: 26px;
+  height: 15px;
+  border-radius: 8px;
+  background: var(--tertiary);
+  position: relative;
+  flex: none;
+  transition: background 0.15s;
 }
+input.switch::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s;
+}
+input.switch:checked { background: var(--accent); }
+input.switch:checked::after { transform: translateX(11px); }
+input.switch:disabled { opacity: 0.45; }
+
+.secondary { color: var(--secondary); }
 
 .dot {
   display: inline-block;
   width: 8px;
   height: 8px;
-  border-radius: 1px;
-  background: var(--muted);
+  border-radius: 50%;
+  background: var(--tertiary);
   flex: none;
 }
-.dot.online { background: var(--ready); }
-.dot.connecting { background: var(--waiting); }
-.dot.offline { background: var(--live); }
+.dot.online { background: var(--green); }
+.dot.connecting { background: var(--orange); }
+.dot.offline { background: var(--red); }
+
+/* Monochrome glyphs drawn from the SVGs in icons/, tinted like text */
+.glyph {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  background: currentColor;
+  -webkit-mask: var(--glyph) center / contain no-repeat;
+}
+.glyph.display { --glyph: url("../icons/display.svg"); }
+.glyph.gear { --glyph: url("../icons/gear.svg"); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

@@ -70,11 +70,11 @@ Without Screen Recording the other side gets "Screen not shared". Without Access
 You need two computers with Jangkau, called *A* (to be reached) and *B* (the viewer).
 
 1. On A, note the ID.
-2. On B, type A's ID under **Reach another computer** and click **Connect**.
-3. On A, a prompt appears: **Allow control**, **View only** or **Decline**. It declines by itself after 30 seconds.
-4. On B, A's screen appears. Click the picture to send B's mouse and keyboard to A. A shows a bar at the top of the screen with **End session**.
+2. On B, type A's ID in the field at the top of the sidebar and click **Connect**.
+3. On A, a prompt appears: **Allow Control**, **View Only** or **Decline**. It declines by itself after 30 seconds.
+4. On B, A's screen appears. Click the picture to send B's mouse and keyboard to A. A shows a bar at the top of the screen with **End Session**.
 
-**Unattended access**, for your own computers: on A, click **Set password** under *Unattended access*. On B, click **Use an unattended password** before **Connect** and enter it. No prompt appears on A.
+**Unattended access**, for your own computers: on A, click **Set Password…** next to *Unattended access*. On B, click **Use Password** under the ID field, enter it, then **Connect**. No prompt appears on A.
 
 ## 7. Keep a Mac reachable
 

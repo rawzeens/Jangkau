@@ -22,7 +22,7 @@ const els = {
   stage: $("#stage"),
   video: $("#screen"),
   overlay: $("#overlay"),
-  ovEyebrow: $("#ovEyebrow"),
+  ovSpin: $("#ovSpin"),
   ovTitle: $("#ovTitle"),
   ovText: $("#ovText"),
   ovActions: $("#ovActions"),
@@ -64,10 +64,9 @@ function send(msg) {
 
 // ---------- overlay, notices, header ----------
 
-function overlay(eyebrow, title, text, actions = []) {
-  els.ovEyebrow.textContent = eyebrow;
-  // "Not connected" over a title that already says so would only repeat it.
-  els.ovEyebrow.hidden = !eyebrow || eyebrow === title;
+function overlay(stage, title, text, actions = []) {
+  // A spinner while something is still happening; none once the session has failed.
+  els.ovSpin.hidden = stage === "Not connected";
   els.ovTitle.textContent = title;
   els.ovText.textContent = text || "";
   els.ovActions.replaceChildren(
@@ -118,7 +117,7 @@ function fail(title, text) {
   [els.display, els.quality, els.sendFile].forEach((el) => (el.disabled = true));
   overlay("Not connected", title, text, [
     ["Close", () => api.close()],
-    ["Try again", () => location.reload(), true]
+    ["Try Again", () => location.reload(), true]
   ]);
   if (info && info.test) api.testReport({ ok: false, failed: title, text });
 }
@@ -132,7 +131,7 @@ function renderHeader() {
   els.hostName.textContent = host ? host.hostName || "Remote computer" : "Connecting";
   els.hostId.textContent = info.formattedTarget;
   els.mode.hidden = !host || control;
-  els.mode.textContent = "View only";
+  els.mode.textContent = "View Only";
   els.body.classList.toggle("control", Boolean(host && control));
   els.sendFile.disabled = !host || !control;
   els.cmdCtrl.hidden = !host || info.me.platform !== "darwin" || host.platform === "darwin";
@@ -562,7 +561,7 @@ els.fullscreen.addEventListener("click", () => api.fullscreen());
 function showFullScreen(on) {
   els.body.classList.toggle("fullscreen", Boolean(on));
   els.body.classList.remove("peek");
-  els.fullscreen.textContent = on ? "Exit full screen" : "Full screen";
+  els.fullscreen.textContent = on ? "Exit Full Screen" : "Full Screen";
 }
 api.onFullScreen(showFullScreen);
 els.disconnect.addEventListener("click", () => {

@@ -29,14 +29,14 @@ function createTray({ onOpen, onEndSession, onQuit }) {
     tray.setToolTip(active ? `Jangkau: ${session.viewerName || "someone"} is connected` : `Jangkau ${formattedId}`);
     tray.setContextMenu(
       Menu.buildFromTemplate([
-        { label: `Your ID  ${formattedId}`, enabled: false },
+        { label: `Jangkau ID: ${formattedId}`, enabled: false },
         { label: statusLabel, enabled: false },
         { label: "Copy ID", click: () => clipboard.writeText(formattedId.replace(/\s/g, "")) },
         { type: "separator" },
         ...(active
           ? [
-              { label: `${session.viewerName || "Remote viewer"} · ${session.control ? "controlling" : "viewing"}`, enabled: false },
-              { label: "End remote session", click: onEndSession },
+              { label: `${session.viewerName || "Someone"} is ${session.control ? "controlling" : "viewing"} this computer`, enabled: false },
+              { label: "End Session", click: onEndSession },
               { type: "separator" }
             ]
           : []),

@@ -2,169 +2,162 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
   <title>Jangkau</title>
   <link rel="stylesheet" href="../shared/base.css">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
-  <header class="top">
-    <span class="brand">Jangkau</span>
-    <nav>
-      <button class="tab" data-view="home" aria-current="page">Connect</button>
-      <button class="tab" data-view="settings">Settings</button>
+  <aside class="sidebar">
+    <div class="titlebar" aria-hidden="true"></div>
+
+    <form class="connect" id="connectForm" autocomplete="off">
+      <input class="remote-id" id="remoteId" type="text" inputmode="numeric" placeholder="Jangkau ID" maxlength="11" spellcheck="false" aria-label="Jangkau ID of the other computer">
+      <div id="pwRow" hidden>
+        <input id="remotePw" type="password" placeholder="Password" autocomplete="off" maxlength="128" aria-label="Unattended password set on the other computer">
+      </div>
+      <p class="error" id="connectError" hidden></p>
+      <div class="connect-row">
+        <button type="button" class="plain" id="pwReveal">Use Password</button>
+        <button type="submit" class="primary" id="connectBtn">Connect</button>
+      </div>
+    </form>
+
+    <nav class="side-list">
+      <button class="item tab" data-view="home" aria-current="page"><span class="glyph display"></span><span id="thisLabel">This Mac</span></button>
+      <p class="side-head">Recents</p>
+      <ul class="recents" id="recentList"></ul>
+      <p class="side-empty" id="recentEmpty">No recent computers</p>
     </nav>
-  </header>
 
-  <div class="strip update" id="updateStrip" hidden>
-    <span id="updateText"></span>
-    <button class="link" id="updateOpen">Download</button>
-  </div>
+    <button class="item tab" data-view="settings"><span class="glyph gear"></span><span>Settings</span></button>
+  </aside>
 
-  <div class="strip live" id="liveStrip" hidden>
-    <span class="square" aria-hidden="true"></span>
-    <span class="live-text" id="liveText"></span>
-    <button id="liveStop">Stop control</button>
-    <button class="danger" id="liveEnd">End session</button>
-  </div>
+  <div class="content">
+    <header class="toolbar"><h1 id="paneTitle">This Mac</h1></header>
 
-  <main id="home" class="view home">
-    <!-- This computer on paper, the other computer in ink: the two ends of a session. -->
-    <section class="here" aria-labelledby="hereTitle">
-      <h2 id="hereTitle">This computer</h2>
-      <div class="id-row">
-        <output class="my-id id" id="myId">--- --- ---</output>
-        <button id="copyId">Copy</button>
-      </div>
-      <p class="status"><span class="dot connecting" id="statusDot"></span><span id="statusText">Connecting to the server</span></p>
-      <p class="hint">Read this number to the person who should reach this computer. Each time, you decide whether they may only watch or also take control.</p>
+    <div class="callout update" id="updateStrip" hidden>
+      <span id="updateText"></span>
+      <button id="updateOpen">Download</button>
+    </div>
 
-      <div class="block">
-        <div class="block-head">
-          <div>
-            <h3>Unattended access</h3>
-            <p class="sub" id="unattendedText">Off. Someone has to accept every request here.</p>
-          </div>
-          <button id="unattendedToggle">Set password</button>
+    <div class="callout live" id="liveStrip" hidden>
+      <span class="dot offline" aria-hidden="true"></span>
+      <span class="live-text" id="liveText"></span>
+      <button id="liveStop">Stop Control</button>
+      <button class="destructive" id="liveEnd">End Session</button>
+    </div>
+
+    <main id="home" class="view home">
+      <section class="about">
+        <span class="machine" aria-hidden="true"></span>
+        <h2 id="deviceTitle"></h2>
+        <output class="my-id" id="myId" title="Read this ID to the person who should reach this computer">--- --- ---</output>
+        <p class="status"><span class="dot connecting" id="statusDot"></span><span id="statusText">Connecting to the server</span></p>
+        <button id="copyId">Copy ID</button>
+      </section>
+
+      <h3 class="group-title">Access</h3>
+      <div class="group">
+        <div class="row">
+          <span class="row-label">Unattended access</span>
+          <span class="secondary" id="unattendedText">Off</span>
+          <button id="unattendedToggle">Set Password…</button>
         </div>
-        <form class="password-form" id="passwordForm" hidden>
-          <label>New password <input type="password" id="pw1" autocomplete="new-password" minlength="8" maxlength="128"></label>
-          <label>Repeat it <input type="password" id="pw2" autocomplete="new-password" minlength="8" maxlength="128"></label>
-          <p class="error" id="pwError" hidden></p>
-          <div class="row">
-            <button type="submit" class="primary">Save password</button>
-            <button type="button" id="pwCancel">Cancel</button>
-          </div>
+        <form class="row password-form" id="passwordForm" hidden>
+          <input type="password" id="pw1" autocomplete="new-password" minlength="8" maxlength="128" placeholder="New password" aria-label="New password">
+          <input type="password" id="pw2" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Repeat password" aria-label="Repeat the password">
+          <button type="button" id="pwCancel">Cancel</button>
+          <button type="submit" class="primary">Save</button>
         </form>
+        <p class="row error" id="pwError" hidden></p>
       </div>
+      <p class="footnote" id="unattendedNote"></p>
 
-      <div class="block" id="permBlock" hidden>
-        <h3>macOS permissions</h3>
-        <ul class="perms">
-          <li>
-            <span><strong>Screen Recording</strong><em>Needed to show this screen</em></span>
+      <div id="permBlock" hidden>
+        <h3 class="group-title">Permissions</h3>
+        <div class="group">
+          <div class="row">
+            <span class="row-label">Screen Recording</span>
             <span class="perm-state" id="permScreen"></span>
-            <button id="permScreenBtn">Allow</button>
-          </li>
-          <li>
-            <span><strong>Accessibility</strong><em>Needed to be controlled</em></span>
+            <button id="permScreenBtn">Allow…</button>
+          </div>
+          <div class="row">
+            <span class="row-label">Accessibility</span>
             <span class="perm-state" id="permAx"></span>
-            <button id="permAxBtn">Allow</button>
-          </li>
-        </ul>
-        <p class="sub">After switching Screen Recording on, quit and reopen Jangkau.</p>
-      </div>
-    </section>
-
-    <section class="there" aria-labelledby="thereTitle">
-      <h2 id="thereTitle">Reach another computer</h2>
-      <form id="connectForm" autocomplete="off">
-        <label class="field-label" for="remoteId">Its Jangkau ID</label>
-        <input class="remote-id" id="remoteId" type="text" inputmode="numeric" placeholder="000 000 000" maxlength="11" spellcheck="false">
-        <button type="button" class="link small" id="pwReveal">Use an unattended password</button>
-        <div id="pwRow" hidden>
-          <label class="field-label" for="remotePw">Password set on the other computer</label>
-          <input id="remotePw" type="password" autocomplete="off" maxlength="128">
+            <button id="permAxBtn">Allow…</button>
+          </div>
         </div>
-        <p class="error" id="connectError" hidden></p>
-        <button type="submit" class="go" id="connectBtn">Connect</button>
-      </form>
-
-      <div class="recents">
-        <h3>Recent</h3>
-        <ul id="recentList"></ul>
-        <p class="sub empty" id="recentEmpty">Computers you reach will show up here.</p>
+        <p class="footnote">Quit and reopen Jangkau after allowing Screen Recording.</p>
       </div>
-    </section>
-  </main>
+    </main>
 
-  <main id="settings" class="view settings" hidden>
-    <section class="group">
-      <h2>This computer</h2>
-      <label class="line">
-        <span>Name shown to others</span>
-        <input type="text" id="deviceName" maxlength="48">
-      </label>
-      <label class="line check" id="loginLine">
-        <span>Start Jangkau when I sign in<em id="loginNote"></em></span>
-        <input type="checkbox" id="openAtLogin">
-      </label>
-      <label class="line check">
-        <span>Share the clipboard during sessions<em>Copied text moves between both computers while control is on</em></span>
-        <input type="checkbox" id="shareClipboard">
-      </label>
-      <div class="line">
-        <span>Received files go to<em id="downloadsDir"></em></span>
+    <main id="settings" class="view settings" hidden>
+      <h3 class="group-title">General</h3>
+      <div class="group">
+        <label class="row">
+          <span class="row-label">Name</span>
+          <input type="text" id="deviceName" maxlength="48">
+        </label>
+        <label class="row" id="loginLine">
+          <span class="row-label">Open at login<em id="loginNote"></em></span>
+          <input type="checkbox" class="switch" id="openAtLogin">
+        </label>
+        <label class="row">
+          <span class="row-label">Share clipboard during sessions</span>
+          <input type="checkbox" class="switch" id="shareClipboard">
+        </label>
         <div class="row">
-          <button id="chooseFolder">Change</button>
-          <button id="openFolder">Open</button>
+          <span class="row-label">Received files<em id="downloadsDir"></em></span>
+          <button id="chooseFolder">Change…</button>
+          <button id="openFolder">Show</button>
+        </div>
+        <div class="row">
+          <span class="row-label">Jangkau ID<em>A new ID stops anyone who knows the old one from finding this computer</em></span>
+          <button id="newId">Get New ID</button>
         </div>
       </div>
-      <div class="line">
-        <span>New ID<em>Anyone who knows the current ID can no longer find this computer</em></span>
-        <button id="newId">Get a new ID</button>
-      </div>
-    </section>
 
-    <section class="group">
-      <h2>Connection server</h2>
-      <p class="sub">Both computers have to use the same server to find each other. The picture and input go directly between the computers whenever the network allows it.</p>
-      <label class="line radio"><input type="radio" name="sigMode" value="cloud"><span>Public PeerJS server<em>Free, nothing to set up</em></span></label>
-      <label class="line radio"><input type="radio" name="sigMode" value="custom"><span>My own server<em>See server/README.md in the Jangkau repository</em></span></label>
-      <div class="custom" id="customServer">
-        <label>Host <input type="text" id="sigHost" placeholder="peer.example.com"></label>
-        <label>Port <input type="number" id="sigPort" min="1" max="65535"></label>
-        <label>Path <input type="text" id="sigPath" placeholder="/jangkau"></label>
-        <label>Key <input type="text" id="sigKey" placeholder="peerjs"></label>
-        <label class="inline"><input type="checkbox" id="sigSecure"> HTTPS / WSS</label>
+      <h3 class="group-title">Connection Server</h3>
+      <div class="group">
+        <label class="row radio"><input type="radio" name="sigMode" value="cloud"><span class="row-label">Public PeerJS server</span></label>
+        <label class="row radio"><input type="radio" name="sigMode" value="custom"><span class="row-label">Own server<em>See server/README.md in the Jangkau repository</em></span></label>
+        <div class="row fields" id="customServer">
+          <label>Host <input type="text" id="sigHost" placeholder="peer.example.com"></label>
+          <label>Port <input type="number" id="sigPort" min="1" max="65535"></label>
+          <label>Path <input type="text" id="sigPath" placeholder="/jangkau"></label>
+          <label>Key <input type="text" id="sigKey" placeholder="peerjs"></label>
+          <label class="inline"><input type="checkbox" id="sigSecure"> HTTPS / WSS</label>
+        </div>
       </div>
-      <h3>TURN relay <span class="sub">optional</span></h3>
-      <p class="sub">Some networks block direct connections. A TURN relay passes the traffic along, still encrypted end to end.</p>
-      <div class="custom">
-        <label class="span2">TURN addresses <input type="text" id="turnUrls" placeholder="turn:relay.example.com:3478, turns:relay.example.com:443"></label>
-        <label>Username <input type="text" id="turnUser" autocomplete="off"></label>
-        <label>Credential <input type="password" id="turnCred" autocomplete="off"></label>
+
+      <h3 class="group-title">TURN Relay</h3>
+      <div class="group">
+        <div class="row fields">
+          <label class="span2">Addresses <input type="text" id="turnUrls" placeholder="turn:relay.example.com:3478, turns:relay.example.com:443"></label>
+          <label>Username <input type="text" id="turnUser" autocomplete="off"></label>
+          <label>Credential <input type="password" id="turnCred" autocomplete="off"></label>
+        </div>
       </div>
+      <p class="footnote">Both computers have to use the same server. A TURN relay helps when a network blocks direct connections.</p>
       <p class="error" id="settingsError" hidden></p>
-      <div class="row end">
+      <div class="actions">
         <span class="saved" id="savedNote" hidden>Saved</span>
-        <button class="primary" id="saveConnection">Save connection settings</button>
+        <button class="primary" id="saveConnection">Save</button>
       </div>
-    </section>
 
-    <section class="group">
-      <h2>About</h2>
-      <div class="line">
-        <span>Jangkau <b id="version"></b><em>Open source, MIT licence</em></span>
+      <h3 class="group-title">About</h3>
+      <div class="group">
         <div class="row">
-          <button id="checkUpdates">Check for updates</button>
+          <span class="row-label">Jangkau <span id="version"></span></span>
+          <button id="checkUpdates">Check for Updates</button>
           <button id="openRepo">GitHub</button>
           <button id="openLogs">Logs</button>
         </div>
+        <p class="row secondary" id="updateResult"></p>
       </div>
-      <p class="sub" id="updateResult"></p>
-    </section>
-  </main>
+    </main>
+  </div>
 
   <script src="app.js"></script>
 </body>

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src https: wss: http: ws:; media-src mediastream: blob:; img-src 'self' data:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https: wss: http: ws:; media-src mediastream: blob:; img-src 'self' data:">
   <title>Jangkau session</title>
   <link rel="stylesheet" href="../shared/base.css">
   <link rel="stylesheet" href="session.css">
@@ -18,20 +18,16 @@
       <span class="mode" id="mode" hidden></span>
     </div>
     <div class="tools">
-      <label class="pick">Display
-        <select id="display" disabled></select>
-      </label>
-      <label class="pick">Quality
-        <select id="quality" disabled>
-          <option value="low">Low bandwidth</option>
-          <option value="balanced">Balanced</option>
-          <option value="sharp">Sharp</option>
-        </select>
-      </label>
+      <select id="display" disabled title="Display" aria-label="Display"></select>
+      <select id="quality" disabled title="Picture quality" aria-label="Picture quality">
+        <option value="low">Low Bandwidth</option>
+        <option value="balanced">Balanced</option>
+        <option value="sharp">Sharp</option>
+      </select>
       <button id="cmdCtrl" class="toggle" aria-pressed="true" hidden title="Your ⌘ key acts as Ctrl on the remote computer">⌘ as Ctrl</button>
-      <button id="sendFile" disabled>Send file</button>
-      <button id="fullscreen">Full screen</button>
-      <button id="disconnect" class="danger">Disconnect</button>
+      <button id="sendFile" disabled>Send File…</button>
+      <button id="fullscreen">Full Screen</button>
+      <button id="disconnect" class="destructive">Disconnect</button>
     </div>
   </header>
 
@@ -40,7 +36,7 @@
 
     <section class="overlay" id="overlay">
       <div class="card">
-        <p class="eyebrow" id="ovEyebrow">Jangkau</p>
+        <div class="spinner" id="ovSpin" aria-hidden="true"></div>
         <h1 id="ovTitle">Connecting</h1>
         <p id="ovText"></p>
         <div class="actions" id="ovActions"></div>

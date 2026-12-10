@@ -6,6 +6,9 @@ const REPO = "https://github.com/rawzeens/Jangkau";
 
 let state = null;
 let settingsDirty = false;
+const THIS_LABEL = /Mac/.test(navigator.platform) ? "This Mac" : "This Computer";
+$("#thisLabel").textContent = THIS_LABEL;
+$("#paneTitle").textContent = THIS_LABEL;
 
 // ---------- views ----------
 
@@ -15,6 +18,7 @@ document.querySelectorAll(".tab").forEach((tab) => {
     tab.setAttribute("aria-current", "page");
     $("#home").hidden = tab.dataset.view !== "home";
     $("#settings").hidden = tab.dataset.view !== "settings";
+    $("#paneTitle").textContent = tab.dataset.view === "settings" ? "Settings" : THIS_LABEL;
     if (tab.dataset.view === "settings") fillSettings(true);
   });
 });
@@ -39,6 +43,7 @@ function timeAgo(at) {
 function render(next) {
   state = next;
   $("#myId").textContent = state.formattedId;
+  $("#deviceTitle").textContent = state.deviceName;
 
   const statusText = {
     online: "Ready for connections",
@@ -48,10 +53,11 @@ function render(next) {
   $("#statusDot").className = `dot ${state.status}`;
   $("#statusText").textContent = statusText[state.status] || state.status;
 
-  $("#unattendedText").textContent = state.unattended
-    ? "On. Anyone with this ID and the password gets control without a prompt here."
-    : "Off. Someone has to accept every request here.";
-  $("#unattendedToggle").textContent = state.unattended ? "Turn off" : "Set password";
+  $("#unattendedText").textContent = state.unattended ? "On" : "Off";
+  $("#unattendedToggle").textContent = state.unattended ? "Turn Off" : "Set Password…";
+  $("#unattendedNote").textContent = state.unattended
+    ? "Anyone with this ID and the password can control this computer without asking."
+    : "Every connection has to be accepted on this computer.";
 
   const perms = state.permissions;
   $("#permBlock").hidden = !perms.needed;
@@ -63,13 +69,13 @@ function render(next) {
   const live = state.hostSession;
   $("#liveStrip").hidden = !live;
   if (live) {
-    $("#liveText").textContent = `${live.viewerName}${live.formattedViewerId ? ` (${live.formattedViewerId})` : ""} is ${live.control ? "controlling" : "viewing"} this computer`;
+    $("#liveText").textContent = `${live.viewerName}${live.formattedViewerId ? ` (${live.formattedViewerId})` : ""} is ${live.control ? "controlling" : "viewing"} ${THIS_LABEL.replace("This", "this")}`;
     $("#liveStop").hidden = !live.control;
   }
 
   const update = state.update;
   $("#updateStrip").hidden = !(update && update.available);
-  if (update && update.available) $("#updateText").textContent = `Jangkau ${update.version} is available. You have ${state.version}.`;
+  if (update && update.available) $("#updateText").textContent = `Jangkau ${update.version} is available.`;
 
   renderRecents();
   $("#version").textContent = state.version;
@@ -77,7 +83,7 @@ function render(next) {
 }
 
 function setPerm(label, button, granted) {
-  label.textContent = granted ? "Allowed" : "Not allowed";
+  label.textContent = granted ? "Allowed" : "Not Allowed";
   label.className = `perm-state ${granted ? "ok" : "no"}`;
   button.hidden = granted;
 }
@@ -121,7 +127,7 @@ $("#copyId").addEventListener("click", async () => {
   await api.copyId();
   const button = $("#copyId");
   button.textContent = "Copied";
-  setTimeout(() => (button.textContent = "Copy"), 1400);
+  setTimeout(() => (button.textContent = "Copy ID"), 1400);
 });
 
 $("#unattendedToggle").addEventListener("click", async () => {
@@ -168,7 +174,7 @@ remoteId.addEventListener("input", () => {
 $("#pwReveal").addEventListener("click", () => {
   const row = $("#pwRow");
   row.hidden = !row.hidden;
-  $("#pwReveal").textContent = row.hidden ? "Use an unattended password" : "Connect without a password";
+  $("#pwReveal").textContent = row.hidden ? "Use Password" : "No Password";
   if (!row.hidden) $("#remotePw").focus();
   else $("#remotePw").value = "";
 });
@@ -202,7 +208,7 @@ function fillSettings(force) {
   $("#deviceName").placeholder = state.deviceName;
   $("#openAtLogin").checked = state.openAtLogin;
   $("#openAtLogin").disabled = !state.canLaunchAtLogin;
-  $("#loginNote").textContent = state.canLaunchAtLogin ? "Keeps this computer reachable after a restart" : "Only in the installed app";
+  $("#loginNote").textContent = state.canLaunchAtLogin ? "" : "Only in the installed app";
   $("#shareClipboard").checked = state.shareClipboard;
   $("#downloadsDir").textContent = state.downloadsDir;
   document.querySelectorAll('input[name="sigMode"]').forEach((radio) => {

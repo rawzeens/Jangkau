@@ -84,7 +84,14 @@ class ViewerSessions {
       if (!state.capture || !state.connected) return;
       if (input.type !== "keyDown" && input.type !== "keyUp") return;
       if (!input.code) return;
-      win.webContents.send("session:key", { code: input.code, down: input.type === "keyDown", repeat: Boolean(input.isAutoRepeat) });
+      win.webContents.send("session:key", {
+        code: input.code,
+        down: input.type === "keyDown",
+        repeat: Boolean(input.isAutoRepeat),
+        // Which modifiers this system says are down right now; the page uses it to
+        // let go of a modifier whose key-up was lost.
+        mods: { shift: Boolean(input.shift), ctrl: Boolean(input.control), alt: Boolean(input.alt), meta: Boolean(input.meta) }
+      });
     });
     win.on("blur", () => {
       if (!win.isDestroyed()) win.webContents.send("session:blur");

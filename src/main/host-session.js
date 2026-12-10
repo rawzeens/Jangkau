@@ -14,6 +14,7 @@ const capture = require("./capture");
 const config = require("./config");
 const log = require("./log");
 const permissions = require("./permissions");
+const { CHECK_MS: WARNINGS_CHECK_MS, sameWarnings, sessionWarnings } = require("./session-warnings");
 const windows = require("./windows");
 
 const CONSENT_TIMEOUT_MS = 30000;
@@ -65,6 +66,7 @@ class HostSessions {
     this.consent = null;
     this.banner = null;
     this.clipTimer = null;
+    this.warningsTimer = null;
     this.lastClip = "";
     this.stats = { sessionsStarted: 0, filesReceived: [] };
     this.onDisplaysChanged = () => this.refreshDisplays();
@@ -271,11 +273,9 @@ class HostSessions {
     log.info(`session ${sessionId} started: ${request.name} ${request.from || request.viewerPeer} via ${via}, control=${control}`);
     this.onChange();
 
-    const warnings = [];
-    const perm = permissions.status();
-    if (!(this.test && this.test.fakeCapture) && perm.screen !== "granted" && perm.needed) warnings.push("screen-permission");
-    if (control && perm.needed && perm.accessibility !== "granted" && !(this.test && this.test.fakeInputLog)) warnings.push("input-permission");
-    if (control && !this.injector.supported()) warnings.push("input-unavailable");
+    const warnings = this.warnings(control);
+    this.active.warnings = warnings;
+    this.watchWarnings();
 
     return {
       sessionId,
@@ -288,6 +288,32 @@ class HostSessions {
       clipboard: Boolean(this.store.get().shareClipboard && control),
       warnings
     };
+  }
+
+  warnings(control) {
+    return sessionWarnings({
+      perm: permissions.status(),
+      control,
+      inputSupported: this.injector.supported(),
+      fakeCapture: Boolean(this.test && this.test.fakeCapture),
+      fakeInput: Boolean(this.test && this.test.fakeInputLog)
+    });
+  }
+
+  // Permissions are often allowed only after someone has connected, or taken away
+  // during a session: keep the viewer's warning (and this Mac's window) current.
+  watchWarnings() {
+    clearInterval(this.warningsTimer);
+    this.warningsTimer = setInterval(() => {
+      if (!this.active) return;
+      const next = this.warnings(this.active.control);
+      if (sameWarnings(next, this.active.warnings)) return;
+      const named = (list) => (list.length ? list.join(", ") : "none");
+      log.info(`session ${this.active.sessionId}: warnings ${named(this.active.warnings)} -> ${named(next)}`);
+      this.active.warnings = next;
+      this.send("host:warnings", this.active.sessionId, next);
+      this.onChange();
+    }, WARNINGS_CHECK_MS);
   }
 
   isActive(sessionId) {
@@ -445,6 +471,8 @@ class HostSessions {
     this.injector.releaseAll();
     clearInterval(this.clipTimer);
     this.clipTimer = null;
+    clearInterval(this.warningsTimer);
+    this.warningsTimer = null;
     for (const fid of [...active.files.keys()]) {
       const file = active.files.get(fid);
       try {

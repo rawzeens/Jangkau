@@ -194,7 +194,7 @@ class HostSessions {
         maximizable: false,
         fullscreenable: false,
         alwaysOnTop: true,
-        backgroundColor: windows.background("#ececec", "#323232"),
+        ...windows.glass("#f6f6f8"),
         title: "Jangkau: connection request"
       });
       win.setAlwaysOnTop(true, "screen-saver");
@@ -526,8 +526,8 @@ class HostSessions {
       skipTaskbar: true,
       alwaysOnTop: true,
       hasShadow: true,
-      // Dark in light and dark mode, like the system's own screen-sharing indicator.
-      backgroundColor: "#1f1f1f",
+      // White glass over whatever is behind it.
+      ...windows.glass("#f6f6f8"),
       title: "Jangkau session"
     });
     // Visible to the person here, left out of the picture sent to the viewer.

@@ -8,7 +8,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { Notification, app, clipboard, screen, shell } = require("electron");
+const { Notification, app, clipboard, powerSaveBlocker, screen, shell } = require("electron");
 const auth = require("./auth");
 const capture = require("./capture");
 const config = require("./config");
@@ -259,6 +259,8 @@ class HostSessions {
       files: new Map()
     };
     this.stats.sessionsStarted += 1;
+    // Someone is looking at this screen: keep it awake until the session ends.
+    this.active.awake = powerSaveBlocker.start("prevent-display-sleep");
     if (control) this.injector.start();
     this.lastClip = safeReadClipboard();
     this.startClipboardWatch();
@@ -280,7 +282,7 @@ class HostSessions {
       control,
       displays: displays.map(capture.publicDisplay),
       displayId: this.active.displayId,
-      hostName: this.store.get().deviceName || os.hostname(),
+      hostName: config.deviceName(this.store.get()),
       hostId: this.store.get().id,
       platform: process.platform,
       clipboard: Boolean(this.store.get().shareClipboard && control),
@@ -439,6 +441,7 @@ class HostSessions {
     if (!this.isActive(sessionId)) return;
     const active = this.active;
     this.active = null;
+    if (powerSaveBlocker.isStarted(active.awake)) powerSaveBlocker.stop(active.awake);
     this.injector.releaseAll();
     clearInterval(this.clipTimer);
     this.clipTimer = null;

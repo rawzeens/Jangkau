@@ -158,12 +158,15 @@ function createMainWindow(show) {
     page: ["app", "index.html"],
     preload: "app.js",
     test: Boolean(TEST),
-    width: 900,
-    height: 680,
-    minWidth: 780,
-    minHeight: 580,
-    backgroundColor: "#eef0f3",
-    title: "Jangkau"
+    width: 860,
+    height: 580,
+    minWidth: 700,
+    minHeight: 480,
+    title: "Jangkau",
+    // A Mac window: traffic lights inset over a translucent sidebar.
+    ...(process.platform === "darwin"
+      ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 18, y: 18 }, vibrancy: "sidebar", visualEffectState: "followWindow", backgroundColor: "#00000000" }
+      : { backgroundColor: windows.background("#ffffff", "#1e1e1e") })
   });
   mainWindow.once("ready-to-show", () => {
     if (show && !(TEST && TEST.hidden)) mainWindow.show();

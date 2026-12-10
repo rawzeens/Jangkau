@@ -56,8 +56,10 @@ class ViewerSessions {
       height: 800,
       minWidth: 640,
       minHeight: 420,
-      backgroundColor: "#0c0e11",
-      title: `${config.formatId(targetId)} · Jangkau`
+      backgroundColor: "#000000",
+      title: config.formatId(targetId),
+      // The toolbar shares the title bar, as in the system's Screen Sharing.
+      ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 14, y: 17 } } : {})
     });
     const state = {
       win,

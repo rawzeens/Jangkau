@@ -176,13 +176,23 @@ class ViewerSessions {
   // Test only: real key presses through the window, as a keyboard would send them.
   async testKeys(webContents) {
     if (!this.test) return false;
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 60));
     for (const keyCode of ["Enter", "a"]) {
       webContents.sendInputEvent({ type: "keyDown", keyCode });
       webContents.sendInputEvent({ type: "char", keyCode });
-      await new Promise((resolve) => setTimeout(resolve, 60));
+      await wait();
       webContents.sendInputEvent({ type: "keyUp", keyCode });
-      await new Promise((resolve) => setTimeout(resolve, 60));
+      await wait();
     }
+    // Shift goes down and its key-up is lost (focus left in the middle of a shortcut,
+    // say). The next key arrives without Shift, which must let go of it remotely.
+    webContents.sendInputEvent({ type: "keyDown", keyCode: "Shift", modifiers: ["shift"] });
+    await wait();
+    webContents.sendInputEvent({ type: "keyDown", keyCode: "b" });
+    webContents.sendInputEvent({ type: "char", keyCode: "b" });
+    await wait();
+    webContents.sendInputEvent({ type: "keyUp", keyCode: "b" });
+    await wait();
     return true;
   }
 

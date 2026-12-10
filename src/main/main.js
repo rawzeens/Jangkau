@@ -3,7 +3,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { app, Menu, Notification, clipboard, dialog, ipcMain, powerMonitor, screen, session, shell } = require("electron");
+const { app, Menu, Notification, clipboard, dialog, ipcMain, nativeTheme, powerMonitor, screen, session, shell } = require("electron");
 
 // Test hooks only exist in a development checkout, never in a packaged build.
 const TEST = !app.isPackaged && process.env.JANGKAU_TEST === "1"
@@ -163,10 +163,9 @@ function createMainWindow(show) {
     minWidth: 700,
     minHeight: 480,
     title: "Jangkau",
-    // A Mac window: traffic lights inset over a translucent sidebar.
-    ...(process.platform === "darwin"
-      ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 18, y: 19 }, vibrancy: "sidebar", visualEffectState: "followWindow", backgroundColor: "#00000000" }
-      : { backgroundColor: windows.background("#ffffff", "#1e1e1e") })
+    backgroundColor: "#f4f4f6",
+    // Traffic lights inside the glass sidebar on a Mac.
+    ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 26, y: 26 } } : {})
   });
   mainWindow.once("ready-to-show", () => {
     if (show && !(TEST && TEST.hidden)) mainWindow.show();
@@ -498,6 +497,8 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     log.info(`Jangkau ${app.getVersion()} starting on ${process.platform} ${os.release()}${TEST ? " (test mode)" : ""}`);
     if (process.platform === "win32") app.setAppUserModelId("io.github.rawzeens.jangkau");
+    // Jangkau is always light: white glass, whatever the system appearance.
+    nativeTheme.themeSource = "light";
     store.load();
     if (TEST && TEST.setPassword) store.update({ unattended: await auth.createVerifier(TEST.setPassword) });
 

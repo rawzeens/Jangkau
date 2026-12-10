@@ -17,7 +17,8 @@ const RED = "#ff3b30";
 const POINTER = "M0 0 V17 L4 13 L7 20 L10 18.8 L7 12 H12 Z";
 
 // App icon, on Apple's grid: an 824 px tile inside 1024 with room for its shadow.
-// A display whose pointer reaches out past the screen's edge.
+// A display whose pointer reaches out past the screen's edge. The screen is the
+// app's own white environment: pearl with faint warm and cool light.
 function appIcon() {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
@@ -25,15 +26,23 @@ function appIcon() {
       <stop offset="0" stop-color="#ffffff"/>
       <stop offset="1" stop-color="#e3e6eb"/>
     </linearGradient>
-    <linearGradient id="screen" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#5ab8ff"/>
-      <stop offset="0.55" stop-color="#1a7cf0"/>
-      <stop offset="1" stop-color="#0a4fc2"/>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#eeeef2"/>
     </linearGradient>
+    <radialGradient id="warm" cx="0.1" cy="0.05" r="0.75">
+      <stop offset="0" stop-color="#ffd2bf" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#ffd2bf" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cool" cx="0.95" cy="1" r="0.8">
+      <stop offset="0" stop-color="#bfe9d8" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#bfe9d8" stop-opacity="0"/>
+    </radialGradient>
     <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#dfe1e6"/>
       <stop offset="1" stop-color="#a9adb5"/>
     </linearGradient>
+    <clipPath id="screenClip"><rect x="222" y="274" width="580" height="368" rx="18"/></clipPath>
     <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
       <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.28"/>
     </filter>
@@ -47,9 +56,11 @@ function appIcon() {
   <rect x="392" y="734" width="240" height="26" rx="13" fill="url(#metal)"/>
   <rect x="200" y="252" width="624" height="412" rx="38" fill="#1d1d1f"/>
   <rect x="222" y="274" width="580" height="368" rx="18" fill="url(#screen)"/>
-  <path d="M222 560 C360 500 500 610 802 520 V624 A18 18 0 0 1 784 642 H240 A18 18 0 0 1 222 624 Z" fill="#ffffff" fill-opacity="0.14"/>
+  <rect x="222" y="274" width="580" height="368" rx="18" fill="url(#warm)"/>
+  <rect x="222" y="274" width="580" height="368" rx="18" fill="url(#cool)"/>
+  <path d="M222 274 H802 L560 642 H222 Z" fill="#ffffff" fill-opacity="0.28" clip-path="url(#screenClip)"/>
   <g filter="url(#soft)">
-    <path transform="translate(590 418) scale(14)" d="${POINTER}" fill="#fff" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+    <path transform="translate(590 418) scale(14)" d="${POINTER}" fill="#1d1d1f" stroke="#fff" stroke-width="1" stroke-linejoin="round"/>
   </g>
 </svg>`;
 }

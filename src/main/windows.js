@@ -1,7 +1,7 @@
 "use strict";
 
 const path = require("path");
-const { BrowserWindow, nativeTheme, shell, systemPreferences } = require("electron");
+const { BrowserWindow, shell } = require("electron");
 
 const ROOT = path.join(__dirname, "..", "..");
 const RENDERER = path.join(ROOT, "src", "renderer");
@@ -12,26 +12,16 @@ function rendererFile(...parts) {
   return path.join(RENDERER, ...parts);
 }
 
-// The accent colour picked in System Settings (or Windows' personalisation), so
-// buttons and focus rings look like the rest of the system. Null where unknown.
-function accentColor() {
-  try {
-    const value = systemPreferences.getAccentColor ? systemPreferences.getAccentColor() : "";
-    if (/^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(value || "")) return `#${value.slice(0, 6)}`;
-  } catch {}
-  return null;
+// Frosted glass behind a small window: on a Mac, the window blurs what is under it
+// (vibrancy) and the page lays white over that. Elsewhere, a plain light background.
+function glass(fallback) {
+  if (process.platform !== "darwin") return { backgroundColor: fallback };
+  return { vibrancy: "popover", visualEffectState: "active", backgroundColor: "#00000000" };
 }
 
-// Window colour before the page paints, following light or dark appearance.
-function background(light, dark) {
-  return nativeTheme.shouldUseDarkColors ? dark : light;
-}
-
-// Pages style themselves for the platform (data-platform on <html>) and the accent colour.
+// Pages style themselves for the platform (data-platform on <html>).
 function nativeLook(win) {
-  const accent = accentColor();
   win.webContents.on("dom-ready", () => {
-    if (accent) win.webContents.insertCSS(`:root { --accent: ${accent}; }`).catch(() => {});
     win.webContents.executeJavaScript(`document.documentElement.dataset.platform = ${JSON.stringify(process.platform)};`).catch(() => {});
   });
 }
@@ -63,4 +53,4 @@ function create({ page, preload, test = false, ...options }) {
   return win;
 }
 
-module.exports = { ALLOWED_EXTERNAL, ROOT, accentColor, background, create, rendererFile };
+module.exports = { ALLOWED_EXTERNAL, ROOT, create, glass, rendererFile };

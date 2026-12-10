@@ -48,12 +48,12 @@ nav { display: flex; gap: 26px; }
 /* ---------- connect: this computer (paper) and the other computer (ink) ---------- */
 
 .home { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; }
-.here, .there { padding: 34px 36px 32px; overflow: auto; }
+.here, .there { padding: 32px 32px 30px; overflow: auto; }
 .there { background: var(--ink); color: var(--night-text); }
 .here h2, .there h2 { font-size: 20px; margin-bottom: 20px; }
 
 .id-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
-.my-id { font-size: 44px; line-height: 1.15; user-select: text; }
+.my-id { font-size: 40px; line-height: 1.15; user-select: text; }
 .status { display: flex; align-items: center; gap: 9px; margin: 14px 0 6px; font-weight: 500; }
 .hint { margin: 0; max-width: 34em; color: var(--muted); font-size: 13px; }
 
@@ -71,13 +71,13 @@ nav { display: flex; gap: 26px; }
 
 .perms { list-style: none; margin: 10px 0 0; padding: 0; }
 .perms li {
-  display: grid;
-  grid-template-columns: 1fr auto auto;
+  display: flex;
   gap: 12px;
   align-items: center;
   padding: 8px 0;
   border-bottom: 1px solid var(--rule);
 }
+.perms li > span:first-child { flex: 1; }
 .perms strong { display: block; font-weight: 500; }
 .perms em { display: block; font-style: normal; color: var(--muted); font-size: 12px; }
 .perm-state { font-size: 12px; font-weight: 600; }
@@ -87,7 +87,8 @@ nav { display: flex; gap: 26px; }
 #permBlock .sub { margin-top: 10px; }
 
 .field-label { display: block; font-size: 13px; color: var(--night-muted); margin-bottom: 2px; }
-.remote-id {
+input.remote-id {
+  display: block;
   border: 0;
   border-bottom: 2px solid var(--night-text);
   border-radius: 0;
@@ -104,7 +105,7 @@ input.remote-id:focus-visible { outline: none; border-bottom-color: var(--marker
 .remote-id::placeholder { color: #474747; }
 .there button.link { color: var(--night-muted); }
 .there button.link:hover { color: var(--night-text); }
-button.small { font-size: 13px; margin: 12px 0 2px; }
+button.small { display: block; font-size: 13px; margin: 12px 0 2px; }
 #pwRow { margin-top: 10px; }
 #pwRow .field-label { margin-bottom: 6px; }
 #remotePw { background: var(--night-field); border-color: #3d3d3d; color: var(--night-text); }
@@ -112,6 +113,7 @@ button.small { font-size: 13px; margin: 12px 0 2px; }
 .there .error { margin-top: 12px; color: #ff8a80; }
 
 button.go {
+  display: block;
   margin-top: 22px;
   padding: 11px 30px;
   background: var(--marker);

@@ -1,10 +1,12 @@
-/* The session window is the other computer: ink around its picture, so nothing
-   competes with the remote screen. */
+/* Session window: a Mac toolbar over the remote screen, as in the system's Screen Sharing.
+   The toolbar and status line follow light or dark mode; the picture sits on black. */
+:root { --toolbar: #f6f6f6; }
+@media (prefers-color-scheme: dark) { :root { --toolbar: #2c2c2c; } }
+
 body {
   display: grid;
   grid-template-rows: auto 1fr auto;
-  background: var(--ink);
-  color: var(--night-text);
+  background: #000;
   overflow: hidden;
 }
 
@@ -14,59 +16,35 @@ body {
 .stage { grid-row: 2; }
 .status { grid-row: 3; }
 
-:focus-visible { outline-color: var(--marker); }
-
 .bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 8px 12px 8px 14px;
-  background: var(--ink);
-  border-bottom: 1px solid var(--night-rule);
+  gap: 14px;
+  min-height: 44px;
+  padding: 6px 10px 6px 14px;
+  background: var(--toolbar);
+  box-shadow: inset 0 -0.5px 0 var(--separator);
   -webkit-app-region: drag;
 }
-.bar button, .bar select, .bar label { -webkit-app-region: no-drag; }
+/* Room for the traffic lights, which share the toolbar on a Mac. */
+html[data-platform="darwin"] .bar { min-height: 52px; padding-left: 84px; }
+html[data-platform="darwin"] body.fullscreen .bar { padding-left: 14px; }
+.bar button, .bar select { -webkit-app-region: no-drag; }
 
-.who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.who { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .who-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-.who-text strong { font-family: var(--display); font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.who-text span { color: var(--night-muted); font-family: var(--display); font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums; letter-spacing: 0.03em; }
-.mode {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink);
-  background: var(--marker);
-  border-radius: 2px;
-  padding: 1px 7px;
-  white-space: nowrap;
-}
+.who-text strong { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.who-text span { font-size: 11px; color: var(--secondary); font-variant-numeric: tabular-nums; }
+.mode { font-size: 11px; color: var(--orange); white-space: nowrap; }
 
 .tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-.tools button {
-  background: none;
-  border-color: #474747;
-  color: var(--night-text);
-  padding: 5px 11px;
-  font-size: 13px;
-}
-.tools button:hover { background: none; border-color: var(--night-text); }
-.tools button.danger { background: var(--live); border-color: var(--live); color: #fff; }
-.tools button.danger:hover { background: #e0291d; border-color: #e0291d; }
-.tools button.toggle[aria-pressed="true"] { background: var(--night-text); border-color: var(--night-text); color: var(--ink); }
-.pick { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--night-muted); }
-.pick select {
-  width: auto;
-  padding: 4px 8px;
-  font-size: 13px;
-  background: var(--night-field);
-  border-color: #474747;
-  color: var(--night-text);
-}
+.tools select { width: auto; }
+.tools button.toggle[aria-pressed="true"] { background: var(--selected); box-shadow: inset 0 0 0 0.5px var(--control-line); }
 
-.stage { position: relative; overflow: hidden; background: var(--ink); }
-/* While the keyboard goes to the remote computer, the picture is outlined in marker. */
-.stage.capturing { box-shadow: inset 0 0 0 2px var(--marker); }
+.stage { position: relative; overflow: hidden; background: #000; }
+/* While the keyboard goes to the remote computer, the picture is outlined in the accent colour. */
+.stage.capturing { box-shadow: inset 0 0 0 2px var(--accent); }
 
 video {
   position: absolute;
@@ -74,40 +52,52 @@ video {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  background: var(--ink);
+  background: #000;
   outline: none;
 }
 body.control video { cursor: default; }
 
+/* Connecting, waiting and not-connected states, in ordinary window text. */
 .overlay {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  background: var(--ink);
+  background: var(--content);
 }
-.card { width: min(460px, calc(100% - 48px)); }
-.eyebrow { margin: 0 0 8px; font-size: 13px; color: var(--night-muted); }
-.card h1 { margin: 0 0 10px; font-size: 28px; overflow-wrap: anywhere; }
-.card p { margin: 0; color: var(--night-muted); }
-.actions { display: flex; gap: 8px; margin-top: 22px; }
-.actions button { background: none; border-color: #474747; color: var(--night-text); }
-.actions button:hover { background: none; border-color: var(--night-text); }
-.actions button.primary { background: var(--marker); border-color: var(--marker); color: var(--ink); font-weight: 600; }
-.actions button.primary:hover { background: #f2d31c; border-color: #f2d31c; }
+.card { display: grid; justify-items: center; gap: 6px; width: min(380px, calc(100% - 48px)); text-align: center; }
+.card h1 { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.card p { margin: 0; color: var(--secondary); }
+.actions { display: flex; gap: 8px; margin-top: 14px; }
 
+.spinner {
+  width: 22px;
+  height: 22px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 10%, var(--secondary));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  animation: spin 0.9s steps(12) infinite;
+}
+@keyframes spin { to { transform: rotate(1turn); } }
+
+/* Notices and transfers float over the picture as dark HUD panels. */
+.notice, .transfer {
+  background: rgba(30, 30, 30, 0.82);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  color: rgba(255, 255, 255, 0.92);
+  border-radius: 10px;
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 6px 20px rgba(0, 0, 0, 0.35);
+}
 .notice {
   position: absolute;
   left: 50%;
-  top: 12px;
+  top: 14px;
   transform: translateX(-50%);
-  max-width: min(640px, calc(100% - 32px));
+  max-width: min(600px, calc(100% - 32px));
   padding: 9px 14px;
-  background: var(--marker);
-  color: var(--ink);
-  border-radius: var(--radius);
-  font-size: 13px;
-  font-weight: 500;
+  text-align: center;
 }
 
 .transfers {
@@ -117,34 +107,28 @@ body.control video { cursor: default; }
   display: flex;
   flex-direction: column;
   gap: 6px;
-  width: 300px;
+  width: 280px;
   pointer-events: none;
 }
-.transfer {
-  background: var(--ink);
-  border: 1px solid #3a3a3a;
-  border-radius: var(--radius);
-  padding: 8px 10px;
-  font-size: 12px;
-}
+.transfer { padding: 8px 10px; font-size: 12px; }
 .transfer .name { display: flex; justify-content: space-between; gap: 8px; }
 .transfer .name span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.transfer .meter { height: 3px; background: var(--night-rule); margin-top: 6px; }
-.transfer .meter i { display: block; height: 100%; width: 0; background: var(--marker); }
-.transfer.done .meter i { background: var(--ready); }
-.transfer.failed .meter i { background: var(--live); }
+.transfer .meter { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.15); margin-top: 6px; overflow: hidden; }
+.transfer .meter i { display: block; height: 100%; width: 0; background: var(--accent); }
+.transfer.done .meter i { background: var(--green); }
+.transfer.failed .meter i { background: var(--red); }
 
 .drop {
   position: absolute;
-  inset: 12px;
+  inset: 10px;
   display: grid;
   place-items: center;
-  border: 2px dashed var(--marker);
-  border-radius: var(--radius);
-  background: rgba(0, 0, 0, 0.86);
-  font-family: var(--display);
-  font-weight: 700;
-  font-size: 18px;
+  border: 3px solid var(--accent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 18%, rgba(0, 0, 0, 0.7));
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
   pointer-events: none;
 }
 
@@ -152,13 +136,13 @@ body.control video { cursor: default; }
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  padding: 5px 14px;
-  background: var(--ink);
-  border-top: 1px solid var(--night-rule);
-  color: var(--night-muted);
-  font-size: 12px;
+  padding: 4px 14px;
+  background: var(--toolbar);
+  box-shadow: inset 0 0.5px 0 var(--separator);
+  color: var(--secondary);
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
-#stats { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 14px; }
+#stats { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; }
 body.fullscreen .bar, body.fullscreen .status { display: none; }
 body.fullscreen.peek .bar { display: flex; position: absolute; top: 0; left: 0; right: 0; z-index: 5; }

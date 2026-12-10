@@ -2,6 +2,8 @@
 
 Version 1. Two computers talk over one PeerJS data connection (reliable, ordered, binary serialization) plus one PeerJS media call for the picture.
 
+Both sides rewrite the video part of the media call's offer and answer (`tuneVideoSdp` in `src/renderer/shared/protocol.js`): H.264 goes first, so the hardware encoder and decoder are used where there is one, with VP8, VP9 and AV1 left as fallback; and every video codec gets `x-google-start-bitrate` (600 kbit/s for Low bandwidth, 3000 for Balanced and Sharp), so the picture is sharp from the first second. The host sends with `degradationPreference: "balanced"`, so a short network or processor gives up some sharpness before it drops frames. The viewer sets `playoutDelayHint` and `jitterBufferTarget` to 0, so frames are shown as soon as they are decoded.
+
 ## Names
 
 - A computer's **ID** is 9 digits. On the connection server it registers as `jangkau-<ID>`.
@@ -50,6 +52,7 @@ Host → viewer:
 | `{ t: "file-ready", fid, name }` / `{ t: "file-done", fid, name }` / `{ t: "file-error", fid, reason }` | File transfer progress |
 | `{ t: "error", reason }` | `capture-failed` or `switch-failed` |
 | `{ t: "bye", reason }` | The host ended the session |
+| `{ t: "stats", codec, encoder, hardware, limit, fps, width, height, kbps, availableKbps, encodeMs }` | Every 2 seconds: what the video encoder is doing. `limit` is WebRTC's `qualityLimitationReason` (`none`, `bandwidth`, `cpu`, `other`). Viewers that don't know this message ignore it |
 
 Input, clipboard and file messages are ignored unless control is on. The host's main process checks this again before anything reaches the operating system.
 

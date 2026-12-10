@@ -91,9 +91,13 @@ function renderRecents() {
       go.className = "recent-go";
       const name = document.createElement("b");
       name.textContent = recent.name || "Remote computer";
-      const meta = document.createElement("span");
-      meta.textContent = `${recent.formattedId} · ${timeAgo(recent.at)}`;
-      go.append(name, meta);
+      const id = document.createElement("span");
+      id.className = "rid";
+      id.textContent = recent.formattedId;
+      const when = document.createElement("span");
+      when.className = "when";
+      when.textContent = timeAgo(recent.at);
+      go.append(name, id, when);
       go.title = `Connect to ${recent.formattedId}`;
       go.addEventListener("click", () => {
         $("#remoteId").value = recent.formattedId;

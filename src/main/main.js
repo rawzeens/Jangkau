@@ -91,7 +91,7 @@ function peerOptions() {
 }
 
 function deviceName() {
-  return store.get().deviceName || os.hostname().replace(/\.local$/, "");
+  return config.deviceName(store.get());
 }
 
 function appState() {
@@ -499,11 +499,15 @@ if (!app.requestSingleInstanceLock()) {
     if (TEST && TEST.setPassword) store.update({ unattended: await auth.createVerifier(TEST.setPassword) });
 
     // Only the engine window may capture the screen, and only through getUserMedia.
-    session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => {
-      callback(Boolean(engineWindow && contents === engineWindow.webContents && permission === "media"));
+    // Electron asks for a desktop source as "display-capture" and checks it as "media";
+    // no window ever gets the microphone.
+    const isEngine = (contents) => Boolean(engineWindow && contents === engineWindow.webContents);
+    session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
+      const types = (details && details.mediaTypes) || [];
+      callback(isEngine(contents) && ["media", "display-capture"].includes(permission) && !types.includes("audio"));
     });
     session.defaultSession.setPermissionCheckHandler((contents, permission) => {
-      return Boolean(engineWindow && contents === engineWindow.webContents && permission === "media");
+      return isEngine(contents) && ["media", "display-capture"].includes(permission);
     });
 
     registerEngineIpc();

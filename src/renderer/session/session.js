@@ -149,7 +149,7 @@ function renderDisplays(displays, current) {
     ...displays.map((d) => {
       const option = document.createElement("option");
       option.value = d.id;
-      option.textContent = `${d.label} (${d.width}×${d.height})`;
+      option.textContent = `${d.label}, ${d.width}×${d.height}`;
       return option;
     })
   );

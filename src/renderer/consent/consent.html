@@ -2,28 +2,23 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
   <title>Jangkau: connection request</title>
   <link rel="stylesheet" href="../shared/base.css">
   <link rel="stylesheet" href="consent.css">
 </head>
 <body>
   <main>
-    <header>
-      <span class="brand">Jangkau</span>
-      <span class="timer" id="timer"></span>
-    </header>
-    <h1><span id="name">Someone</span> wants to reach this computer</h1>
+    <img class="icon" src="../icons/app.png" alt="" width="64" height="64">
+    <h1><span id="name">Someone</span> wants to reach <span id="here">this computer</span></h1>
     <p class="meta" id="meta"></p>
-    <p class="hint">Only accept if you know who this is. You can end the session at any time from the bar at the top of the screen.</p>
+    <p class="timer" id="timer"></p>
     <div class="actions">
-      <button class="primary" id="control">Allow control</button>
-      <button id="view">View only</button>
-      <button class="danger" id="deny">Decline</button>
+      <button class="primary" id="control">Allow Control</button>
+      <button id="view">View Only</button>
+      <button id="deny">Decline</button>
     </div>
   </main>
-  <!-- Runs out over the time left before the request is declined. -->
-  <div class="countdown" id="countdown" aria-hidden="true"></div>
   <script src="consent.js"></script>
 </body>
 </html>

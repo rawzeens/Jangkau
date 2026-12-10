@@ -1,8 +1,5 @@
-/* Session window: a Mac toolbar over the remote screen, as in the system's Screen Sharing.
-   The toolbar and status line follow light or dark mode; the picture sits on black. */
-:root { --toolbar: #f6f6f6; }
-@media (prefers-color-scheme: dark) { :root { --toolbar: #2c2c2c; } }
-
+/* Session window: a white toolbar over the remote screen, and white glass for
+   everything that floats over the picture. The picture itself sits on black. */
 body {
   display: grid;
   grid-template-rows: auto 1fr auto;
@@ -16,15 +13,18 @@ body {
 .stage { grid-row: 2; }
 .status { grid-row: 3; }
 
+.bar, .status {
+  background: linear-gradient(180deg, #ffffff 0%, #f6f6f8 100%);
+}
+
 .bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  min-height: 44px;
-  padding: 6px 10px 6px 14px;
-  background: var(--toolbar);
-  box-shadow: inset 0 -0.5px 0 var(--separator);
+  min-height: 48px;
+  padding: 7px 10px 7px 14px;
+  box-shadow: inset 0 -1px 0 var(--separator);
   -webkit-app-region: drag;
 }
 /* Room for the traffic lights, which share the toolbar on a Mac. */
@@ -32,21 +32,29 @@ html[data-platform="darwin"] .bar { min-height: 52px; padding-left: 84px; }
 html[data-platform="darwin"] body.fullscreen .bar { padding-left: 14px; }
 .bar button, .bar select { -webkit-app-region: no-drag; }
 
-.who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.who { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .who-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .who-text strong { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .who-text span { font-size: 11px; color: var(--secondary); font-variant-numeric: tabular-nums; }
-.mode { font-size: 11px; color: var(--orange); white-space: nowrap; }
+.mode {
+  font-size: 11px;
+  font-weight: 600;
+  color: #9a5a00;
+  background: rgba(240, 140, 0, 0.12);
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
 
 .tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-.tools select { width: auto; }
+.tools select { width: auto; border-radius: 999px; padding: 4px 12px; }
 /* No displays listed until the other computer answers. */
 .tools select:empty { display: none; }
-.tools button.toggle[aria-pressed="true"] { background: var(--selected); box-shadow: inset 0 0 0 0.5px var(--control-line); }
+.tools button.toggle[aria-pressed="true"] { background: var(--graphite); border-color: var(--graphite); color: #fff; }
 
 .stage { position: relative; overflow: hidden; background: #000; }
-/* While the keyboard goes to the remote computer, the picture is outlined in the accent colour. */
-.stage.capturing { box-shadow: inset 0 0 0 2px var(--accent); }
+/* While the keyboard goes to the remote computer, the picture gets a white ring. */
+.stage.capturing { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.95), inset 0 0 0 3px rgba(0, 0, 0, 0.35); }
 
 video {
   position: absolute;
@@ -59,46 +67,60 @@ video {
 }
 body.control video { cursor: default; }
 
-/* Connecting, waiting and not-connected states, in ordinary window text. */
+/* Connecting, waiting and not-connected states: a glass card on the white environment. */
 .overlay {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  background: var(--content);
+  background: var(--wash);
 }
-.card { display: grid; justify-items: center; gap: 6px; width: min(380px, calc(100% - 48px)); text-align: center; }
-.card h1 { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.card {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: min(400px, calc(100% - 48px));
+  padding: 28px 24px 24px;
+  border-radius: 24px;
+  text-align: center;
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-shadow), var(--glass-shine);
+}
+.card h1 { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
 .card p { margin: 0; color: var(--secondary); }
-.actions { display: flex; gap: 8px; margin-top: 14px; }
+.actions { display: flex; gap: 8px; margin-top: 16px; }
 
 .spinner {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   margin-bottom: 6px;
   border-radius: 50%;
-  background: conic-gradient(from 0deg, transparent 10%, var(--secondary));
+  background: conic-gradient(from 0deg, transparent 10%, var(--graphite));
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
   animation: spin 0.9s steps(12) infinite;
 }
 @keyframes spin { to { transform: rotate(1turn); } }
 
-/* Notices and transfers float over the picture as dark HUD panels. */
-.notice, .transfer {
-  background: rgba(30, 30, 30, 0.82);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
-  color: rgba(255, 255, 255, 0.92);
-  border-radius: 10px;
-  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 6px 20px rgba(0, 0, 0, 0.35);
+/* Notices, transfers and the toolbar in full screen float over the picture as white glass. */
+.notice, .transfer, body.fullscreen.peek .bar {
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25), var(--glass-shine);
 }
+.notice, .transfer { border: 1px solid var(--glass-edge); }
 .notice {
   position: absolute;
   left: 50%;
   top: 14px;
   transform: translateX(-50%);
   max-width: min(600px, calc(100% - 32px));
-  padding: 9px 14px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-weight: 500;
   text-align: center;
 }
 
@@ -112,39 +134,41 @@ body.control video { cursor: default; }
   width: 280px;
   pointer-events: none;
 }
-.transfer { padding: 8px 10px; font-size: 12px; }
-.transfer .name { display: flex; justify-content: space-between; gap: 8px; }
+.transfer { padding: 9px 12px; border-radius: 16px; font-size: 12px; }
+.transfer .name { display: flex; justify-content: space-between; gap: 8px; font-weight: 500; }
 .transfer .name span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.transfer .meter { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.15); margin-top: 6px; overflow: hidden; }
-.transfer .meter i { display: block; height: 100%; width: 0; background: var(--accent); }
+.transfer .meter { height: 4px; border-radius: 2px; background: rgba(29, 29, 31, 0.1); margin-top: 7px; overflow: hidden; }
+.transfer .meter i { display: block; height: 100%; width: 0; background: var(--graphite); }
 .transfer.done .meter i { background: var(--green); }
 .transfer.failed .meter i { background: var(--red); }
 
 .drop {
   position: absolute;
-  inset: 10px;
+  inset: 12px;
   display: grid;
   place-items: center;
-  border: 3px solid var(--accent);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--accent) 18%, rgba(0, 0, 0, 0.7));
-  color: #fff;
+  border: 2px dashed rgba(255, 255, 255, 0.9);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.35);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  color: var(--graphite);
   font-size: 15px;
   font-weight: 600;
   pointer-events: none;
 }
+.drop span { padding: 10px 18px; border-radius: 999px; background: rgba(255, 255, 255, 0.85); }
 
 .status {
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  padding: 4px 14px;
-  background: var(--toolbar);
-  box-shadow: inset 0 0.5px 0 var(--separator);
+  padding: 5px 14px;
+  box-shadow: inset 0 1px 0 var(--separator);
   color: var(--secondary);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 #stats { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; }
 body.fullscreen .bar, body.fullscreen .status { display: none; }
-body.fullscreen.peek .bar { display: flex; position: absolute; top: 0; left: 0; right: 0; z-index: 5; }
+body.fullscreen.peek .bar { display: flex; position: absolute; top: 10px; left: 10px; right: 10px; z-index: 5; border-radius: 18px; }

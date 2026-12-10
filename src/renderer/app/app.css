@@ -117,6 +117,7 @@ input.remote-id {
 html:not([data-platform="darwin"]) .toolbar { height: 44px; }
 
 .view { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 20px 24px; }
+.view > .group-title:first-child { margin-top: 2px; }
 
 /* ---------- strips above the pane ---------- */
 
@@ -187,6 +188,7 @@ html:not([data-platform="darwin"]) .toolbar { height: 44px; }
   color: var(--secondary);
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .row-label em:empty { display: none; }
 .row > input[type="text"] { width: 240px; text-align: right; }

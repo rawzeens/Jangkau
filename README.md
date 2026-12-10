@@ -48,21 +48,21 @@ The Jangkau window lists both with an *Allow* button. A Mac that only reaches ot
 
 ## Using it
 
-**Your ID** is in the main window. Give it to the person who should reach your computer.
+**Your ID** is under *This Mac* (*This Computer* on Windows) in the main window. Give it to the person who should reach your computer.
 
-**To reach another computer**, type its ID and click *Connect*. The person there sees a prompt with three choices: *Allow control*, *View only* or *Decline*. Nobody answering counts as declining after 30 seconds.
+**To reach another computer**, type its ID in the field at the top of the sidebar and click *Connect*, or pick it under *Recents*. The person there sees a prompt with three choices: *Allow Control*, *View Only* or *Decline*. Nobody answering counts as declining after 30 seconds.
 
-**While someone is connected**, the computer being reached shows a bar at the top of the screen with who is connected, *Stop control* and *End session*. The bar stays until the session ends and, where the system supports it, is left out of the picture sent to the viewer. The tray icon changes too.
+**While someone is connected**, the computer being reached shows a bar at the top of the screen with who is connected, *Stop Control* and *End Session*. The bar stays until the session ends and, where the system supports it, is left out of the picture sent to the viewer. The tray icon changes too.
 
-**Unattended access** is for your own computers: set a password on the computer to be reached, then connect with *Use an unattended password*. No prompt appears, the bar still does. Five wrong passwords lock unattended access for 10 minutes.
+**Unattended access** is for your own computers: set a password on the computer to be reached, then click *Use Password* under the ID field and connect with it. No prompt appears, the bar still does. Five wrong passwords lock unattended access for 10 minutes.
 
 **In the session window:**
 
 - Click the remote screen to send your keyboard to it; click the toolbar to take it back.
-- *Display* switches between the remote computer's screens.
-- *Quality*: Low bandwidth (15 fps, up to 1280 px wide), Balanced (30 fps, up to 2560 px), Sharp (30 fps, full resolution). The video uses the graphics chip (H.264) where there is one, and adapts to the network.
+- The display menu switches between the remote computer's screens.
+- The quality menu: Low Bandwidth (15 fps, up to 1280 px wide), Balanced (30 fps, up to 2560 px), Sharp (30 fps, full resolution). The video uses the graphics chip (H.264) where there is one, and adapts to the network.
 - *⌘ as Ctrl* appears when a Mac controls a Windows PC, so ⌘C, ⌘V and the rest do what you expect.
-- *Send file*, or drop files on the window. They land in `Downloads/Jangkau` on the other computer.
+- *Send File…*, or drop files on the window. They land in `Downloads/Jangkau` on the other computer.
 - Copied text moves between both computers while control is on. Switch this off in Settings.
 - The status line shows round-trip time, frame rate, resolution, whether the connection is direct or relayed, the video codec (*hw* when the graphics chip encodes it) and, when the picture is held back, whether the network or the other computer's processor is the reason. Hover it for encoder, decoder and bitrate details.
 

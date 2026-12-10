@@ -97,9 +97,22 @@ const SCENARIOS = {
       assert.ok(run.input.some((l) => l.startsWith("U 0 ")), "button released");
       assert.ok(run.input.some((l) => l.startsWith("W ")), "wheel");
       assert.ok(run.input.filter((l) => l.startsWith("K ")).length >= 4, "keys");
+      // Keys pressed through the real window reach the other side together with their key-ups.
+      assert.deepEqual(r.keysStillHeld, [], "no key left held in the viewer");
+      const enter = process.platform === "darwin" ? "36" : "13";
+      const enterDown = run.input.findIndex((l) => l.startsWith(`K ${enter} 1`));
+      const enterUp = run.input.findIndex((l) => l.startsWith(`K ${enter} 0`));
+      const firstMove = run.input.findIndex((l) => l.startsWith("M "));
+      assert.ok(enterDown >= 0 && enterUp > enterDown, "Enter pressed and released");
+      assert.ok(enterUp < firstMove, "Enter released right away, not by the stuck-key timer");
       assert.deepEqual(run.received, ["jangkau-test.bin"]);
       assert.ok(fs.readFileSync(path.join(run.downloads, "jangkau-test.bin")).equals(expectedFileBytes()), "file arrived intact");
       assert.equal(r.quality, "low");
+      // The host reports its encoder; on a Mac the video goes H.264 through VideoToolbox.
+      assert.ok(r.hostStats && r.hostStats.codec, "host reports encoder stats");
+      if (process.platform === "darwin") assert.match(r.hostStats.codec, /H264/i, "H.264 is used");
+      console.log(`     video: ${r.hostStats.codec} via ${r.hostStats.encoder}${r.hostStats.hardware ? " (hardware)" : ""}, ` +
+        `${r.hostStats.kbps} kbit/s target, limited by ${r.hostStats.limit}`);
     }
   },
   password: {

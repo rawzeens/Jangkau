@@ -4,7 +4,7 @@
 // Messages travel over one reliable PeerJS data connection as small objects:
 //   viewer → host  hello · proof · in · display · quality · clip · file-begin/chunk/end/abort · bye
 //   host → viewer  challenge · waiting · denied · accepted · control · display · displays · clip
-//                  file-ready/done/error · error · bye
+//                  warnings · stats · file-ready/done/error · error · bye
 // The picture travels separately as a PeerJS media call placed by the host.
 
 (function () {
@@ -24,6 +24,32 @@
     cancelled: "The request was cancelled.",
     "bad-request": "The other computer refused the request."
   });
+
+  const WARNING_TEXT = Object.freeze({
+    "screen-permission": "The remote Mac has not allowed Screen Recording for Jangkau, so you may only see its wallpaper.",
+    "input-permission": "The remote Mac has not allowed Accessibility for Jangkau, so mouse and keyboard do not work.",
+    "input-unavailable": "Mouse and keyboard control is not available on the remote computer."
+  });
+  const PERMISSION_HINT =
+    "On that Mac, switch Jangkau on in System Settings › Privacy & Security. If it is already on, remove it with − and add it again.";
+  const ALLOWED_TEXT = Object.freeze({
+    "screen-permission": "The remote Mac now allows Screen Recording.",
+    "input-permission": "The remote Mac now allows Accessibility, so mouse and keyboard work."
+  });
+
+  // What the viewer shows for the host's warnings. `previous` is the list it had before,
+  // so a permission allowed during the session is announced and its warning dropped.
+  // Returns null when there is nothing to say; a warning stays up (ms 0) until it changes.
+  function warningNotice(current, previous, control) {
+    const known = (list) => (Array.isArray(list) ? list.filter((w) => Object.prototype.hasOwnProperty.call(WARNING_TEXT, w)) : []);
+    const now = known(current);
+    // Without control, Accessibility no longer matters, so it is not "allowed" either.
+    const allowed = known(previous).filter((w) => ALLOWED_TEXT[w] && !now.includes(w) && (control || w !== "input-permission"));
+    const text = allowed.map((w) => ALLOWED_TEXT[w]).concat(now.map((w) => WARNING_TEXT[w]));
+    if (now.some((w) => w.endsWith("-permission"))) text.push(PERMISSION_HINT);
+    if (!text.length) return null;
+    return { text: text.join(" "), ms: now.length ? 0 : 6000 };
+  }
 
   function formatId(id) {
     return String(id || "")
@@ -97,7 +123,8 @@
     DENY_TEXT,
     formatId,
     startKbps,
-    tuneVideoSdp
+    tuneVideoSdp,
+    warningNotice
   });
   if (typeof window !== "undefined") window.JangkauProtocol = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

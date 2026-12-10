@@ -48,6 +48,7 @@ Host → viewer:
 | `{ t: "control", enabled }` | The person at the host switched control off |
 | `{ t: "display", displayId, quality }` | The picture now shows this display at this quality |
 | `{ t: "displays", displays, displayId }` | Displays were added, removed or changed |
+| `{ t: "warnings", warnings }` | The host's warnings changed during the session, for example Accessibility was allowed after the viewer connected. Same values as in `accepted`; an empty list means everything is allowed. The host checks every 2 seconds |
 | `{ t: "clip", text }` | Clipboard text |
 | `{ t: "file-ready", fid, name }` / `{ t: "file-done", fid, name }` / `{ t: "file-error", fid, reason }` | File transfer progress |
 | `{ t: "error", reason }` | `capture-failed` or `switch-failed` |

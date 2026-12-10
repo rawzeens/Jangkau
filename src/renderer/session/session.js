@@ -49,6 +49,8 @@ let hostStats = null;
 let moveTimer = null;
 let pendingMove = null;
 let noticeTimer = null;
+let noticeKind = "";
+let hostWarnings = [];
 const held = new Map();
 const waiters = new Map();
 
@@ -82,8 +84,9 @@ function hideOverlay() {
   els.overlay.hidden = true;
 }
 
-function notice(text, ms = 6000) {
+function notice(text, ms = 6000, kind = "") {
   clearTimeout(noticeTimer);
+  noticeKind = text ? kind : "";
   els.notice.textContent = text;
   els.notice.hidden = !text;
   if (text && ms) noticeTimer = setTimeout(() => (els.notice.hidden = true), ms);
@@ -313,6 +316,9 @@ async function onMessage(msg) {
       showWarnings(msg.warnings || []);
       startStats();
       break;
+    case "warnings":
+      if (host) showWarnings(msg.warnings);
+      break;
     case "control":
       control = Boolean(msg.enabled);
       releaseHeld();
@@ -355,12 +361,14 @@ async function onMessage(msg) {
   }
 }
 
+// The host sends its warnings when the session starts and again whenever they change,
+// so a permission allowed (or taken away) on the remote Mac shows up here at once.
 function showWarnings(warnings) {
-  const text = [];
-  if (warnings.includes("screen-permission")) text.push("The remote Mac has not allowed Screen Recording for Jangkau, so you may only see its wallpaper.");
-  if (warnings.includes("input-permission")) text.push("The remote Mac has not allowed Accessibility for Jangkau, so mouse and keyboard will not work yet.");
-  if (warnings.includes("input-unavailable")) text.push("Mouse and keyboard control is not available on the remote computer.");
-  if (text.length) notice(text.join(" "), 0);
+  const next = Array.isArray(warnings) ? warnings.filter((w) => typeof w === "string").slice(0, 8) : [];
+  const shown = P.warningNotice(next, hostWarnings, control);
+  hostWarnings = next;
+  if (shown) notice(shown.text, shown.ms, "warnings");
+  else if (noticeKind === "warnings") notice("");
 }
 
 els.video.addEventListener("loadeddata", () => {

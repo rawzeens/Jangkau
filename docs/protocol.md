@@ -29,7 +29,7 @@ Viewer → host:
 
 | Message | Meaning |
 |---|---|
-| `{ t: "in", a: "move", x, y }` | Pointer position, `x` and `y` from 0 to 1 across the shown display |
+| `{ t: "in", a: "move", x, y, bs }` | Pointer position, `x` and `y` from 0 to 1 across the shown display. `bs` is the buttons really held on the viewer (1 left, 2 right, 4 middle): the host lets go of any button it pressed that is not in it |
 | `{ t: "in", a: "down" \| "up", b, x, y }` | Button 0 left, 1 middle, 2 right |
 | `{ t: "in", a: "wheel", dx, dy }` | Scroll in CSS pixels, positive is right/down |
 | `{ t: "in", a: "key", code, down }` | `code` is a `KeyboardEvent.code` (physical key) |

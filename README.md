@@ -6,7 +6,13 @@ Open-source remote desktop for macOS and Windows. Install it on two computers, t
 
 ## Install
 
-**macOS** (Apple silicon and Intel), in Terminal:
+**macOS** (Apple silicon and Intel): the step-by-step guide is [docs/install-mac.md](docs/install-mac.md). While this repository is private, install with the signed-in [GitHub CLI](https://cli.github.com):
+
+```sh
+gh release download --repo rawzeens/Jangkau --pattern install.sh --output - | bash
+```
+
+Once the repository is public, this works without the GitHub CLI:
 
 ```sh
 curl -fsSL https://github.com/rawzeens/Jangkau/releases/latest/download/install.sh | bash
@@ -32,7 +38,7 @@ The app checks this repository for new releases and shows a download link when o
 
 The releases are not signed with an Apple Developer ID or a Windows code-signing certificate yet.
 
-- **macOS:** a DMG downloaded in a browser opens with "Jangkau cannot be opened". Go to System Settings → Privacy & Security and click *Open Anyway*. The install script avoids this by removing the download flag. Because the signature changes with every build, macOS asks for Screen Recording and Accessibility again after an update.
+- **macOS:** a DMG downloaded in a browser is blocked the first time it opens. Go to System Settings → Privacy & Security and click *Open Anyway*. The install script avoids this by removing the download flag. Because the signature changes with every build, macOS stops honouring Screen Recording and Accessibility after an update, even if the switches still look on. The install script clears them; after a DMG update, see [Updating](docs/install-mac.md#updating).
 - **Windows:** a downloaded `Jangkau-Setup.exe` shows "Windows protected your PC". Click *More info* → *Run anyway*. The PowerShell installer does not trigger this.
 
 ## First start on a Mac
@@ -42,7 +48,7 @@ A Mac that should be viewed or controlled needs two switches in System Settings 
 - **Screen Recording**, so the other side can see the screen. Quit and reopen Jangkau after switching it on.
 - **Accessibility**, so the other side can move the mouse and type.
 
-The Jangkau window lists both with an *Allow* button. A Mac that only reaches other computers needs neither.
+The Jangkau window lists both with an *Allow* button. A Mac that only reaches other computers needs neither. Every click is in [docs/install-mac.md](docs/install-mac.md#5-allow-screen-recording-and-accessibility).
 
 ## Using it
 

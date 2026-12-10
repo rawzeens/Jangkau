@@ -1,0 +1,55 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs");
+const path = require("path");
+const P = require("../../src/renderer/shared/protocol");
+
+// A real offer from Electron 45 for one video track (VP8 first, as Chromium sends it).
+const OFFER = fs.readFileSync(path.join(__dirname, "fixtures", "electron-offer.sdp"), "utf8");
+
+const videoLine = (sdp) => sdp.split("\r\n").find((line) => line.startsWith("m=video "));
+const payloads = (sdp) => videoLine(sdp).split(" ").slice(3);
+const fmtp = (sdp, pt) => sdp.split("\r\n").filter((line) => line.startsWith(`a=fmtp:${pt} `));
+
+test("tuneVideoSdp puts H.264 first, packetization-mode=1 ahead of mode 0", () => {
+  const out = payloads(P.tuneVideoSdp(OFFER, 2000));
+  assert.deepStrictEqual(out.slice(0, 7), ["102", "108", "116", "118", "104", "114", "39"]);
+  // Everything else keeps its order behind them, VP8 first.
+  assert.deepStrictEqual(out.slice(7, 10), ["96", "97", "103"]);
+  assert.strictEqual(out.length, payloads(OFFER).length);
+});
+
+test("tuneVideoSdp adds the start bitrate to codecs, not to rtx/red/ulpfec", () => {
+  const sdp = P.tuneVideoSdp(OFFER, 2000);
+  assert.match(fmtp(sdp, 102)[0], /packetization-mode=1;profile-level-id=42001f;x-google-start-bitrate=2000$/);
+  // VP8 had no fmtp line; it gets one.
+  assert.deepStrictEqual(fmtp(sdp, 96), ["a=fmtp:96 x-google-start-bitrate=2000"]);
+  assert.deepStrictEqual(fmtp(sdp, 97), ["a=fmtp:97 apt=96"]);
+  for (const line of sdp.split("\r\n")) {
+    if (/^a=fmtp:\d+ apt=/.test(line)) assert.doesNotMatch(line, /start-bitrate/);
+  }
+});
+
+test("tuneVideoSdp keeps the SDP well formed", () => {
+  const sdp = P.tuneVideoSdp(OFFER, 2000);
+  assert.ok(sdp.endsWith("\r\n"));
+  assert.ok(!sdp.includes("\r\n\r\n"), "no empty lines");
+  assert.ok(sdp.split("\r\n").filter(Boolean).every((line) => /^[a-z]=/.test(line)));
+  // Running it twice changes nothing more.
+  assert.strictEqual(P.tuneVideoSdp(sdp, 2000), sdp);
+});
+
+test("tuneVideoSdp leaves an SDP without video alone and can skip the bitrate", () => {
+  const audioOnly = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtpmap:111 opus/48000/2\r\n";
+  assert.strictEqual(P.tuneVideoSdp(audioOnly, 2000), audioOnly);
+  assert.doesNotMatch(P.tuneVideoSdp(OFFER, 0), /x-google-start-bitrate/);
+});
+
+test("startKbps follows the quality preset and stays at or below 3000", () => {
+  assert.strictEqual(P.startKbps("low"), 600);
+  assert.strictEqual(P.startKbps("balanced"), 3000);
+  assert.strictEqual(P.startKbps("sharp"), 3000);
+  assert.strictEqual(P.startKbps("nonsense"), 3000);
+});

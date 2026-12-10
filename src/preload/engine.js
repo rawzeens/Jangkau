@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld("engine", {
   onEnd: (callback) => listen("host:end", callback),
   onClip: (callback) => listen("host:clip", callback),
   onDisplays: (callback) => listen("host:displays", callback),
+  onWarnings: (callback) => listen("host:warnings", callback),
   onSleep: (callback) => listen("engine:sleep", callback),
   onResume: (callback) => listen("engine:resume", callback)
 });

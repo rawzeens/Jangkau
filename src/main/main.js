@@ -165,7 +165,7 @@ function createMainWindow(show) {
     title: "Jangkau",
     // A Mac window: traffic lights inset over a translucent sidebar.
     ...(process.platform === "darwin"
-      ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 18, y: 18 }, vibrancy: "sidebar", visualEffectState: "followWindow", backgroundColor: "#00000000" }
+      ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 18, y: 19 }, vibrancy: "sidebar", visualEffectState: "followWindow", backgroundColor: "#00000000" }
       : { backgroundColor: windows.background("#ffffff", "#1e1e1e") })
   });
   mainWindow.once("ready-to-show", () => {

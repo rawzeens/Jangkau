@@ -59,7 +59,7 @@ class ViewerSessions {
       backgroundColor: "#000000",
       title: config.formatId(targetId),
       // The toolbar shares the title bar, as in the system's Screen Sharing.
-      ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 14, y: 17 } } : {})
+      ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 16, y: 19 } } : {})
     });
     const state = {
       win,

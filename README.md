@@ -6,17 +6,13 @@ Open-source remote desktop for macOS and Windows. Install it on two computers, t
 
 ## Install
 
-**macOS** (Apple silicon and Intel): the step-by-step guide is [docs/install-mac.md](docs/install-mac.md). While this repository is private, install with the signed-in [GitHub CLI](https://cli.github.com):
-
-```sh
-gh release download --repo rawzeens/Jangkau --pattern install.sh --output - | bash
-```
-
-Once the repository is public, this works without the GitHub CLI:
+**macOS** (Apple silicon and Intel), in Terminal:
 
 ```sh
 curl -fsSL https://github.com/rawzeens/Jangkau/releases/latest/download/install.sh | bash
 ```
+
+Every step, including the two macOS permissions, is in the [Mac install guide](docs/install-mac.md).
 
 **Windows 10 and 11**, in PowerShell:
 

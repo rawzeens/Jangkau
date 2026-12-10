@@ -20,15 +20,23 @@ window.addEventListener("keydown", (event) => {
 window.consent.get().then((payload) => {
   if (!payload) return;
   document.querySelector("#name").textContent = payload.name;
-  const parts = [];
-  if (payload.formattedId) parts.push(`ID ${payload.formattedId}`);
-  if (PLATFORM[payload.platform]) parts.push(PLATFORM[payload.platform]);
-  document.querySelector("#meta").textContent = parts.join(" · ") || "No Jangkau ID given";
+  // "From a Mac with ID 761 909 233": the ID is what the person here should check.
+  const meta = document.querySelector("#meta");
+  const from = PLATFORM[payload.platform] ? `From a ${PLATFORM[payload.platform]}` : "From";
+  if (payload.formattedId) {
+    const id = document.createElement("span");
+    id.className = "id";
+    id.textContent = payload.formattedId;
+    meta.replaceChildren(`${from} with ID `, id);
+  } else {
+    meta.textContent = PLATFORM[payload.platform] ? `${from}, no Jangkau ID given` : "No Jangkau ID given";
+  }
+  document.querySelector("#countdown").style.animationDuration = `${payload.timeoutMs}ms`;
   const deadline = Date.now() + payload.timeoutMs;
   const timer = document.querySelector("#timer");
   const tick = () => {
     const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-    timer.textContent = `Declines in ${left}s`;
+    timer.textContent = `Declines in ${left} s`;
     if (left === 0) decide("timeout");
   };
   tick();

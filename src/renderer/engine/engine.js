@@ -504,6 +504,10 @@ api.onEnd((sessionId) => {
 api.onClip((sessionId, text) => {
   if (session && session.id === sessionId && session.control) safeSend(session.conn, { t: "clip", text });
 });
+api.onWarnings((sessionId, warnings) => {
+  if (!session || session.id !== sessionId) return;
+  safeSend(session.conn, { t: "warnings", warnings });
+});
 api.onDisplays((sessionId, displays, displayId) => {
   if (!session || session.id !== sessionId) return;
   session.displays = displays;

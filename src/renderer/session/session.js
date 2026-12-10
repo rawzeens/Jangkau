@@ -52,6 +52,10 @@ let noticeTimer = null;
 let noticeKind = "";
 let hostWarnings = [];
 const held = new Map();
+// Mouse buttons sent down to the remote computer and not yet released, and where the
+// pointer was last, so a release can be sent from here when the real one is lost.
+const heldButtons = new Set();
+let lastPoint = { x: 0.5, y: 0.5 };
 const waiters = new Map();
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -420,11 +424,34 @@ function flushMove() {
   pendingMove = null;
 }
 
+// Every pointer event says which buttons are really down here (`buttons`). One still
+// held for the remote computer lost its mouse-up (focus moved mid-click, say); left
+// alone, every move there becomes a drag that selects whatever the pointer crosses.
+function releaseStaleButtons(buttons, p) {
+  const stale = P.staleButtons(heldButtons, buttons);
+  if (!stale.length) return;
+  flushMove();
+  for (const b of stale) {
+    heldButtons.delete(b);
+    send({ t: "in", a: "up", b, ...(p || lastPoint) });
+  }
+}
+
+function releaseButtons() {
+  if (!heldButtons.size) return;
+  flushMove();
+  for (const b of heldButtons) send({ t: "in", a: "up", b, ...lastPoint });
+  heldButtons.clear();
+}
+
 els.video.addEventListener("pointermove", (event) => {
   if (!canControl()) return;
-  const p = point(event, false);
+  const p = point(event, heldButtons.size > 0);
   if (!p) return;
-  pendingMove = p;
+  releaseStaleButtons(event.buttons, p);
+  lastPoint = p;
+  // The host checks the button state too, in case a release went missing on the way.
+  pendingMove = { ...p, bs: event.buttons };
   if (!moveTimer) moveTimer = setTimeout(flushMove, 8);
 });
 
@@ -437,6 +464,9 @@ els.video.addEventListener("pointerdown", (event) => {
   setCapture(true);
   flushMove();
   releaseStaleModifiers(modsOf(event));
+  releaseStaleButtons(event.buttons | P.BUTTON_BITS[event.button], p);
+  lastPoint = p;
+  heldButtons.add(event.button);
   send({ t: "in", a: "down", b: event.button, ...p });
 });
 
@@ -446,8 +476,16 @@ els.video.addEventListener("pointerup", (event) => {
   if (!p) return;
   flushMove();
   releaseStaleModifiers(modsOf(event));
+  lastPoint = p;
+  heldButtons.delete(event.button);
   send({ t: "in", a: "up", b: event.button, ...p });
+  releaseStaleButtons(event.buttons, p);
 });
+
+// The window stopped getting this pointer (another app took it, the system cancelled
+// it): whatever is still held will never see its mouse-up here.
+els.video.addEventListener("pointercancel", releaseButtons);
+els.video.addEventListener("lostpointercapture", releaseButtons);
 
 els.video.addEventListener(
   "wheel",
@@ -534,6 +572,7 @@ for (const type of ["keydown", "keypress", "keyup"]) {
 function releaseHeld() {
   for (const sent of held.values()) send({ t: "in", a: "key", code: sent, down: false });
   held.clear();
+  releaseButtons();
 }
 
 api.onBlur(() => setCapture(false));
@@ -773,11 +812,17 @@ async function runTest() {
   // Keys through the real window path first: Enter and A, each pressed and released.
   // Turning capture off releases held keys, so look before that: none may be left.
   let keysStillHeld = null;
+  let buttonsStillHeld = null;
   if (control) {
     setCapture(true);
     await api.testKeys();
     await sleep(300);
     keysStillHeld = [...held.keys()];
+    // Then the mouse: pressed in the picture, its release lost, moved again.
+    const rect = els.video.getBoundingClientRect();
+    await api.testMouse(Math.round(rect.left + rect.width * 0.3), Math.round(rect.top + rect.height * 0.3));
+    await sleep(300);
+    buttonsStillHeld = [...heldButtons];
     setCapture(false);
   }
   send({ t: "in", a: "move", x: 0.5, y: 0.5 });
@@ -814,6 +859,7 @@ async function runTest() {
     statsAfter: after,
     quality: els.quality.value,
     keysStillHeld,
+    buttonsStillHeld,
     hostStats,
     fullScreen,
     files

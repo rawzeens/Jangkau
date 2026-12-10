@@ -89,3 +89,30 @@ test("held modifiers are not released by the timer, and releaseAll clears pendin
   t.mock.timers.tick(STUCK_KEY_MS * 2);
   assert.deepStrictEqual(lines(), ["K 160 1 0", "K 65 1 0", "R"]);
 });
+
+test("a move from a viewer that no longer holds the button lets go of it first", () => {
+  const { injector: input, lines } = injector("darwin");
+  input.handle({ a: "down", b: 0, x: 0, y: 0 }, BOUNDS);
+  input.handle({ a: "move", x: 0.5, y: 0.5, bs: 1 }, BOUNDS);
+  input.handle({ a: "move", x: 1, y: 1, bs: 0 }, BOUNDS);
+  input.handle({ a: "move", x: 0.5, y: 0.5, bs: 0 }, BOUNDS);
+  assert.deepStrictEqual(lines(), ["D 0 100 50", "M 600 300", "U 0 1100 550", "M 1100 550", "M 600 300"]);
+});
+
+test("moves without a button state, or after a normal release, release nothing", () => {
+  const { injector: input, lines } = injector("darwin");
+  input.handle({ a: "down", b: 2, x: 0, y: 0 }, BOUNDS);
+  input.handle({ a: "move", x: 1, y: 1 }, BOUNDS);
+  input.handle({ a: "move", x: 1, y: 1, bs: 2 }, BOUNDS);
+  input.handle({ a: "up", b: 2, x: 1, y: 1 }, BOUNDS);
+  input.handle({ a: "move", x: 0, y: 0, bs: 0 }, BOUNDS);
+  assert.deepStrictEqual(lines(), ["D 2 100 50", "M 1100 550", "M 1100 550", "U 2 1100 550", "M 100 50"]);
+});
+
+test("releaseAll forgets held buttons, so no second release follows", () => {
+  const { injector: input, lines } = injector("darwin");
+  input.handle({ a: "down", b: 0, x: 0, y: 0 }, BOUNDS);
+  input.releaseAll();
+  input.handle({ a: "move", x: 0, y: 0, bs: 0 }, BOUNDS);
+  assert.deepStrictEqual(lines(), ["D 0 100 50", "R", "M 100 50"]);
+});

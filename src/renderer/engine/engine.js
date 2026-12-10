@@ -421,6 +421,8 @@ function inputMessage(msg) {
     x: Number(msg.x),
     y: Number(msg.y),
     b: Number(msg.b),
+    // Buttons really held on the viewer's side, with a move: lets the host drop a stuck one.
+    bs: Number.isInteger(msg.bs) && msg.bs >= 0 && msg.bs < 32 ? msg.bs : undefined,
     dx: Number(msg.dx),
     dy: Number(msg.dy),
     code: typeof msg.code === "string" ? msg.code.slice(0, 32) : undefined,

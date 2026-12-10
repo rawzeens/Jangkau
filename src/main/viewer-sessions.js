@@ -198,6 +198,23 @@ class ViewerSessions {
     return true;
   }
 
+  // Test only: a real mouse press through the window whose release never arrives
+  // (it happened in another app, say). The next move, with no button down, must let
+  // go of it on the other computer before it moves anything there.
+  async testMouse(webContents, x, y) {
+    if (!this.test || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 80));
+    webContents.sendInputEvent({ type: "mouseMove", x, y });
+    await wait();
+    webContents.sendInputEvent({ type: "mouseDown", x, y, button: "left", clickCount: 1 });
+    await wait();
+    webContents.sendInputEvent({ type: "mouseMove", x: x + 30, y: y + 15, modifiers: ["leftButtonDown"] });
+    await wait();
+    webContents.sendInputEvent({ type: "mouseMove", x: x + 60, y: y + 30 });
+    await wait();
+    return true;
+  }
+
   startClipboardWatch(state) {
     clearInterval(state.clipTimer);
     state.lastClip = null;
@@ -254,6 +271,7 @@ class ViewerSessions {
       })
     );
     ipcMain.handle("session:test-keys", guard((event) => this.testKeys(event.sender)));
+    ipcMain.handle("session:test-mouse", guard((event, x, y) => this.testMouse(event.sender, Number(x), Number(y))));
     ipcMain.on(
       "session:test-report",
       guard((event, report) => {

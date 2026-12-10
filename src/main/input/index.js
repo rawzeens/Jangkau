@@ -5,6 +5,8 @@
 //   M x y          move pointer          D b x y / U b x y   button down / up (0 left, 1 middle, 2 right)
 //   W dx dy        scroll (see below)    K code down [ext]   key down (1) / up (0)
 //   R              release every key and button the helper pressed
+// A move may carry `bs`, the buttons the viewer really holds (1 left, 2 right, 4 middle):
+// a button pressed here that the viewer no longer holds lost its release and is let go.
 // macOS: native/mac/JangkauInput.swift (CGEvent). Windows: native/windows/input.ps1 (SendInput).
 
 const fs = require("fs");
@@ -15,6 +17,7 @@ const keymap = require("./keymap");
 const log = require("../log");
 
 const WHEEL_STEP = 1.2; // Windows: 120 wheel units per notch ≈ 100 CSS pixels
+const BUTTON_BITS = { 0: 1, 1: 4, 2: 2 };
 
 // A key held longer than this without a repeat from the viewer is let go: a lost
 // key-up must not leave Enter (or anything else) pressed on this computer.
@@ -44,6 +47,7 @@ class InputInjector {
     this.wheelRest = { x: 0, y: 0 };
     this.lastError = "";
     this.keyTimers = new Map();
+    this.buttons = new Set();
   }
 
   supported() {
@@ -158,14 +162,26 @@ class InputInjector {
     switch (msg.a) {
       case "move": {
         const p = this.point(msg, bounds);
-        if (p) this.write(`M ${p.x} ${p.y}`);
+        if (!p) break;
+        if (Number.isInteger(msg.bs)) {
+          for (const button of [...this.buttons]) {
+            if (msg.bs & BUTTON_BITS[button]) continue;
+            log.warn(`released mouse button ${button}: the viewer no longer holds it`);
+            this.buttons.delete(button);
+            this.write(`U ${button} ${p.x} ${p.y}`);
+          }
+        }
+        this.write(`M ${p.x} ${p.y}`);
         break;
       }
       case "down":
       case "up": {
         const p = this.point(msg, bounds);
         const button = [0, 1, 2].includes(msg.b) ? msg.b : 0;
-        if (p) this.write(`${msg.a === "down" ? "D" : "U"} ${button} ${p.x} ${p.y}`);
+        if (!p) break;
+        if (msg.a === "down") this.buttons.add(button);
+        else this.buttons.delete(button);
+        this.write(`${msg.a === "down" ? "D" : "U"} ${button} ${p.x} ${p.y}`);
         break;
       }
       case "wheel": {
@@ -228,6 +244,7 @@ class InputInjector {
 
   releaseAll() {
     this.clearKeyTimers();
+    this.buttons.clear();
     this.wheelRest = { x: 0, y: 0 };
     if (this.fakeLogFile || this.proc) this.write("R");
   }

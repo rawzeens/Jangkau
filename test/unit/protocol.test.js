@@ -91,3 +91,19 @@ test("staleModifiers releases nothing without proof", () => {
   assert.deepStrictEqual(P.staleModifiers(held, {}), []);
   assert.deepStrictEqual(P.staleModifiers(["CapsLock", "Fn", "toString"], { shift: false }), []);
 });
+
+test("staleButtons lets go of mouse buttons the system reports as up", () => {
+  const held = new Set([0, 2]);
+  assert.deepStrictEqual(P.staleButtons(held, 0), [0, 2]);
+  assert.deepStrictEqual(P.staleButtons(held, 1), [2], "left still down");
+  assert.deepStrictEqual(P.staleButtons(held, 2), [0], "right still down");
+  assert.deepStrictEqual(P.staleButtons(held, 3), []);
+  assert.deepStrictEqual(P.staleButtons(new Set([1]), 4), [], "middle is bit 4");
+  assert.deepStrictEqual(P.staleButtons(new Set([1]), 1), [1]);
+});
+
+test("staleButtons releases nothing without a real button state", () => {
+  const held = new Set([0]);
+  for (const state of [undefined, null, "0", 1.5, -1, NaN]) assert.deepStrictEqual(P.staleButtons(held, state), []);
+  assert.deepStrictEqual(P.staleButtons(new Set([7, "x"]), 0), [], "only buttons 0, 1 and 2 exist");
+});

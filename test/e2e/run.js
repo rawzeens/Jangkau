@@ -112,6 +112,15 @@ const SCENARIOS = {
       const bDown = run.input.findIndex((l) => l.startsWith(`K ${keyB} 1`));
       assert.ok(shiftDown >= 0 && shiftUp > shiftDown, "Shift pressed and released");
       assert.ok(bDown > shiftUp && bDown < firstMove, "Shift released before B, without waiting for anything else");
+      // The real mouse went down in the picture and its release was lost; the next move,
+      // made with no button down, lets go of it before moving anything over there.
+      assert.deepEqual(r.buttonsStillHeld, [], "no mouse button left held in the viewer");
+      const mouseDown = run.input.findIndex((l) => l.startsWith("D 0 "));
+      const mouseUp = run.input.findIndex((l, i) => i > mouseDown && l.startsWith("U 0 "));
+      const dragged = run.input.slice(mouseDown + 1, mouseUp).filter((l) => l.startsWith("M "));
+      assert.ok(mouseDown > bDown && mouseUp > mouseDown, `mouse pressed and released (${JSON.stringify(run.input.slice(mouseDown, mouseDown + 6))})`);
+      assert.ok(dragged.length <= 1, `only the drag moved with the button down, then the lost release was sent (${JSON.stringify(run.input.slice(mouseDown, mouseUp + 2))})`);
+      assert.ok(run.input[mouseUp + 1] && run.input[mouseUp + 1].startsWith("M "), "the move after the release went through as a plain move");
       assert.deepEqual(run.received, ["jangkau-test.bin"]);
       assert.ok(fs.readFileSync(path.join(run.downloads, "jangkau-test.bin")).equals(expectedFileBytes()), "file arrived intact");
       assert.equal(r.quality, "low");

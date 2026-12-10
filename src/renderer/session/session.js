@@ -66,6 +66,8 @@ function send(msg) {
 
 function overlay(eyebrow, title, text, actions = []) {
   els.ovEyebrow.textContent = eyebrow;
+  // "Not connected" over a title that already says so would only repeat it.
+  els.ovEyebrow.hidden = !eyebrow || eyebrow === title;
   els.ovTitle.textContent = title;
   els.ovText.textContent = text || "";
   els.ovActions.replaceChildren(
@@ -104,6 +106,7 @@ function fail(title, text) {
   releaseHeld();
   stopStats();
   setDot("offline");
+  if (!host) els.hostName.textContent = "Not connected";
   api.disconnected();
   try {
     if (call) call.close();

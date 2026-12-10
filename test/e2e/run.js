@@ -115,6 +115,12 @@ const SCENARIOS = {
       assert.deepEqual(run.received, ["jangkau-test.bin"]);
       assert.ok(fs.readFileSync(path.join(run.downloads, "jangkau-test.bin")).equals(expectedFileBytes()), "file arrived intact");
       assert.equal(r.quality, "low");
+      // Full screen hides the toolbar and status line; the picture must take their place.
+      const fs1 = r.fullScreen;
+      assert.deepEqual(fs1.stage, fs1.window, `full-screen picture fills the window (${JSON.stringify(fs1)})`);
+      assert.deepEqual(fs1.video, fs1.window, "full-screen video fills the window");
+      assert.deepEqual(fs1.peekStage, fs1.window, "the toolbar peeks in over the picture without shrinking it");
+      assert.ok(fs1.peekBar[1] > 0, "the toolbar shows when the pointer touches the top");
       // The host reports its encoder; on a Mac the video goes H.264 through VideoToolbox.
       assert.ok(r.hostStats && r.hostStats.codec, "host reports encoder stats");
       if (process.platform === "darwin") assert.match(r.hostStats.codec, /H264/i, "H.264 is used");

@@ -6,6 +6,7 @@ const time = document.querySelector("#time");
 const stop = document.querySelector("#stop");
 let startedAt = Date.now();
 let state = null;
+const HERE = /Mac/.test(navigator.platform) ? "this Mac" : "this computer";
 
 function elapsed() {
   const seconds = Math.floor((Date.now() - startedAt) / 1000);
@@ -16,9 +17,9 @@ function elapsed() {
 
 function render() {
   if (!state) return;
-  who.textContent = `${state.viewerName} is ${state.control ? "controlling" : "viewing"} this computer`;
-  const how = state.via === "password" ? "Signed in with the unattended password" : "Accepted here";
-  detail.textContent = state.formattedViewerId ? `${how} from ID ${state.formattedViewerId}` : how;
+  who.textContent = `${state.viewerName} is ${state.control ? "controlling" : "viewing"} ${HERE}`;
+  const how = state.via === "password" ? "Signed in with the unattended password" : "Accepted on this computer";
+  detail.textContent = state.formattedViewerId ? `${how}, from ID ${state.formattedViewerId}` : how;
   time.textContent = elapsed();
   stop.hidden = !state.control;
 }

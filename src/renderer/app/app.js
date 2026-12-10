@@ -69,7 +69,7 @@ function render(next) {
   const live = state.hostSession;
   $("#liveStrip").hidden = !live;
   if (live) {
-    $("#liveText").textContent = `${live.viewerName}${live.formattedViewerId ? ` (${live.formattedViewerId})` : ""} is ${live.control ? "controlling" : "viewing"} this computer`;
+    $("#liveText").textContent = `${live.viewerName}${live.formattedViewerId ? ` (${live.formattedViewerId})` : ""} is ${live.control ? "controlling" : "viewing"} ${THIS_LABEL.replace("This", "this")}`;
     $("#liveStop").hidden = !live.control;
   }
 

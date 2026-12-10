@@ -136,4 +136,4 @@ Pushing a tag such as `v0.1.1` runs `.github/workflows/release.yml`, which build
 
 ## Licence
 
-[MIT](LICENSE). The bundled Montserrat and Poppins fonts are under the SIL Open Font License 1.1 (`src/renderer/fonts`).
+[MIT](LICENSE).

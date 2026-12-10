@@ -2,7 +2,7 @@
 
 // Renders every icon from the SVG sources below. Run with: npm run icons
 //   build/icon.png                    app icon (electron-builder makes .icns and .ico from it)
-//   src/renderer/icons/mark.svg       small mark used inside the app
+//   src/renderer/icons/app.png        app icon inside the app (connection prompt)
 //   src/renderer/icons/tray*.png      menu bar (macOS template) and tray (Windows) icons
 
 const fs = require("fs");
@@ -11,51 +11,77 @@ const { app, BrowserWindow } = require("electron");
 
 const ROOT = path.join(__dirname, "..");
 const ICONS = path.join(ROOT, "src", "renderer", "icons");
-const PAPER = "#ffffff";
-const INK = "#000000";
-const MARKER = "#ffe03a";
-const RED = "#d0180d";
+const RED = "#ff3b30";
 
-// The mark is the J of a Jangkau ID as the app sets it: heavy ink over a stroke of
-// marker. Drawn on a 1024 grid; the stem is 140 wide, the bowl a half circle.
-const J = "M602 230 H742 V564 A230 230 0 0 1 282 564 H422 A90 90 0 0 0 602 564 Z";
-const STROKE = '<rect x="150" y="512" width="724" height="236" fill="' + MARKER + '"/>';
+// A macOS pointer, tip at 0,0, 12 wide and 20 tall.
+const POINTER = "M0 0 V17 L4 13 L7 20 L10 18.8 L7 12 H12 Z";
 
-function appIcon(padding) {
-  const inset = padding ? 100 : 0;
-  const size = 1024 - inset * 2;
-  const radius = padding ? 185 : 230;
+// App icon, on Apple's grid: an 824 px tile inside 1024 with room for its shadow.
+// A display whose pointer reaches out past the screen's edge.
+function appIcon() {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <rect x="${inset + 4}" y="${inset + 4}" width="${size - 8}" height="${size - 8}" rx="${radius}" fill="${PAPER}" stroke="#d6d6d6" stroke-width="8"/>
-  <g transform="translate(${inset} ${inset}) scale(${size / 1024})">
-    ${STROKE}
-    <path d="${J}" fill="${INK}"/>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e3e6eb"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5ab8ff"/>
+      <stop offset="0.55" stop-color="#1a7cf0"/>
+      <stop offset="1" stop-color="#0a4fc2"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dfe1e6"/>
+      <stop offset="1" stop-color="#a9adb5"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.28"/>
+    </filter>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#tile)" filter="url(#shadow)"/>
+  <rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#000" stroke-opacity="0.08" stroke-width="2"/>
+  <path d="M470 652 H554 L572 742 H452 Z" fill="url(#metal)"/>
+  <rect x="392" y="734" width="240" height="26" rx="13" fill="url(#metal)"/>
+  <rect x="200" y="252" width="624" height="412" rx="38" fill="#1d1d1f"/>
+  <rect x="222" y="274" width="580" height="368" rx="18" fill="url(#screen)"/>
+  <path d="M222 560 C360 500 500 610 802 520 V624 A18 18 0 0 1 784 642 H240 A18 18 0 0 1 222 624 Z" fill="#ffffff" fill-opacity="0.14"/>
+  <g filter="url(#soft)">
+    <path transform="translate(590 418) scale(14)" d="${POINTER}" fill="#fff" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
   </g>
 </svg>`;
 }
 
 // Menu bar glyph: black on transparent, macOS tints it for light and dark bars.
-// The J fills the height; a session in progress adds a square in its empty corner.
+// A display with a pointer; during a session the screen fills in.
 function trayTemplate(active) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="190 190 640 640">
-  <path d="${J}" fill="#000"/>
-  ${active ? '<rect x="282" y="230" width="190" height="190" rx="20" fill="#000"/>' : ""}
+  const pointer = `<path transform="translate(9.4 5.6) scale(0.42)" d="${POINTER}"`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18">
+  <mask id="cut">
+    <rect width="18" height="18" fill="#fff"/>
+    ${pointer} fill="#000" stroke="#000" stroke-width="5" stroke-linejoin="round"/>
+  </mask>
+  <g mask="url(#cut)" fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round">
+    <rect x="1.65" y="2.65" width="14.7" height="9.7" rx="1.6" fill="${active ? "#000" : "none"}"/>
+    <path d="M9 12.4 V15.1 M6.2 15.4 H11.8"/>
+  </g>
+  ${pointer} fill="#000"/>
 </svg>`;
 }
 
-// Windows tray: the app icon at 32 px, with a red square while a session runs.
+// Windows tray: the app icon at 32 px, with a red dot while a session runs.
 function trayColor(active) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <rect x="16" y="16" width="992" height="992" rx="160" fill="${PAPER}" stroke="#bdbdbd" stroke-width="32"/>
-  ${STROKE}
-  <path d="${J}" fill="${INK}"/>
-  ${active ? `<rect x="40" y="40" width="360" height="360" rx="60" fill="${RED}" stroke="${PAPER}" stroke-width="48"/>` : ""}
+  const icon = appIcon().replace(/<\/svg>$/, "");
+  return `${icon}
+  ${active ? `<circle cx="790" cy="234" r="170" fill="${RED}" stroke="#fff" stroke-width="40"/>` : ""}
 </svg>`;
 }
 
 const JOBS = [
-  { svg: appIcon(true), size: 1024, out: path.join(ROOT, "build", "icon.png") },
-  { svg: appIcon(false), size: 256, out: path.join(ICONS, "app.png") },
+  { svg: appIcon(), size: 1024, out: path.join(ROOT, "build", "icon.png") },
+  { svg: appIcon(), size: 256, out: path.join(ICONS, "app.png") },
   { svg: trayTemplate(false), size: 18, out: path.join(ICONS, "trayTemplate.png") },
   { svg: trayTemplate(false), size: 36, out: path.join(ICONS, "trayTemplate@2x.png") },
   { svg: trayTemplate(true), size: 18, out: path.join(ICONS, "trayActiveTemplate.png") },
@@ -90,7 +116,6 @@ app.whenReady().then(async () => {
   await win.loadURL("data:text/html,<html><body></body></html>");
   fs.mkdirSync(ICONS, { recursive: true });
   fs.mkdirSync(path.join(ROOT, "build"), { recursive: true });
-  fs.writeFileSync(path.join(ICONS, "mark.svg"), `${appIcon(false)}\n`);
   for (const job of JOBS) {
     fs.writeFileSync(job.out, await render(win, job.svg, job.size));
     console.log(`${path.relative(ROOT, job.out)} ${job.size}px`);

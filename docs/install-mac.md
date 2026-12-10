@@ -15,35 +15,22 @@ Open the Apple menu → **About This Mac**.
 
 ## 2. Download and install
 
-The repository is private for now, so the short `curl` command in the README does not work yet. Use one of these two ways.
+### Way A: Terminal (recommended)
 
-### Way A: Terminal with the GitHub CLI (recommended)
+Open **Terminal** (Applications → Utilities) and paste:
 
-This picks the right file, installs it, skips the "cannot be opened" warning in step 3 and opens Jangkau. It only needs doing once per Mac.
+```sh
+curl -fsSL https://github.com/rawzeens/Jangkau/releases/latest/download/install.sh | bash
+```
 
-1. Install the GitHub CLI. With [Homebrew](https://brew.sh): `brew install gh`. Without Homebrew, download the macOS installer from [cli.github.com](https://cli.github.com).
-2. Sign in with the GitHub account that can see the repository:
-
-   ```sh
-   gh auth login
-   ```
-
-   Choose *GitHub.com*, then *HTTPS*, then *Login with a web browser*, and follow the prompts.
-3. Install Jangkau:
-
-   ```sh
-   gh release download --repo rawzeens/Jangkau --pattern install.sh --output - | bash
-   ```
-
-Jangkau is now in Applications and open. Go to **step 4**.
+It picks the right file for your Mac, installs it in Applications, skips the "cannot be opened" warning in step 3 and opens Jangkau. Go to **step 4**.
 
 ### Way B: Browser
 
-1. Sign in to GitHub in the browser with the account that can see the repository.
-2. Open <https://github.com/rawzeens/Jangkau/releases/latest>, scroll to **Assets** and download the DMG you picked in step 1.
-3. Open the DMG from Downloads. In the window that appears, drag **Jangkau** onto **Applications**.
-4. Eject the DMG (the ⏏ next to "Jangkau" in the Finder sidebar) and delete it from Downloads.
-5. Do **step 3** below before opening the app.
+1. Open <https://github.com/rawzeens/Jangkau/releases/latest>, scroll to **Assets** and download the DMG you picked in step 1.
+2. Open the DMG from Downloads. In the window that appears, drag **Jangkau** onto **Applications**.
+3. Eject the DMG (the ⏏ next to "Jangkau" in the Finder sidebar) and delete it from Downloads.
+4. Do **step 3** below before opening the app.
 
 ## 3. First open (browser download only)
 
@@ -99,7 +86,7 @@ You need two computers with Jangkau, called *A* (to be reached) and *B* (the vie
 
 ## Updating
 
-Install the new version the same way as the first time: the `gh … | bash` command in step 2, or the DMG.
+Install the new version the same way as the first time: the Terminal command in step 2, or the DMG.
 
 macOS forgets Screen Recording and Accessibility after every update, because the app is not signed with an Apple Developer ID. System Settings may still show the switch on, but macOS ignores it. Jangkau's window will say *Not allowed* again, or the other side gets "Screen not shared".
 

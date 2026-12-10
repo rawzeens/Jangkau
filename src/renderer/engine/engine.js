@@ -10,6 +10,7 @@ const api = window.engine;
 const OPEN_TIMEOUT_MS = 20000;
 const HELLO_TIMEOUT_MS = 15000;
 const HEALTH_MS = 30000;
+const STATS_MS = 2000;
 
 let peer = null;
 let options = null;
@@ -294,6 +295,7 @@ async function applyBitrate() {
           params.encodings[0].maxBitrate = quality.bitrate;
           params.encodings[0].maxFramerate = quality.fps;
           await sender.setParameters(params);
+          await preferFrameRate(sender);
           return;
         }
       } catch (error) {
@@ -304,6 +306,70 @@ async function applyBitrate() {
   }
 }
 
+// A screen track defaults to "keep it sharp": when bandwidth or CPU runs short,
+// WebRTC drops frames and the picture lags behind the mouse. "balanced" gives up
+// a little sharpness instead, which keeps the picture moving.
+async function preferFrameRate(sender) {
+  try {
+    const params = sender.getParameters();
+    if (params.degradationPreference === "balanced") return;
+    params.degradationPreference = "balanced";
+    await sender.setParameters(params);
+  } catch (error) {
+    logInfo(`degradation preference not applied: ${error.message}`);
+  }
+}
+
+// What the encoder is doing, for the viewer's status line and the log.
+async function videoStats() {
+  const pc = session && session.call && session.call.peerConnection;
+  if (!pc) return null;
+  const report = await pc.getStats();
+  let out = null;
+  let available = null;
+  report.forEach((s) => {
+    if (s.type === "outbound-rtp" && s.kind === "video") {
+      const codec = s.codecId ? report.get(s.codecId) : null;
+      out = {
+        codec: codec ? String(codec.mimeType || "").replace(/^video\//i, "") : "",
+        encoder: String(s.encoderImplementation || ""),
+        hardware: s.powerEfficientEncoder === true,
+        limit: String(s.qualityLimitationReason || "none"),
+        fps: Math.round(s.framesPerSecond || 0),
+        width: s.frameWidth || 0,
+        height: s.frameHeight || 0,
+        kbps: s.targetBitrate ? Math.round(s.targetBitrate / 1000) : 0,
+        encodeMs: s.framesEncoded ? Math.round((s.totalEncodeTime / s.framesEncoded) * 1000) : 0
+      };
+    }
+    if (s.type === "candidate-pair" && s.nominated && s.state === "succeeded" && s.availableOutgoingBitrate) {
+      available = Math.round(s.availableOutgoingBitrate / 1000);
+    }
+  });
+  if (out) out.availableKbps = available || 0;
+  return out;
+}
+
+function startStatsReports(current) {
+  let ticks = 0;
+  clearInterval(current.statsTimer);
+  current.statsTimer = setInterval(async () => {
+    if (session !== current) return clearInterval(current.statsTimer);
+    const stats = await videoStats().catch(() => null);
+    if (!stats || session !== current) return;
+    safeSend(current.conn, { t: "stats", ...stats });
+    ticks += 1;
+    // One line in the log once the session has settled, to help with "the picture is slow".
+    if (ticks === 5) {
+      logInfo(
+        `video: ${stats.codec || "?"} via ${stats.encoder || "?"}${stats.hardware ? " (hardware)" : ""}, ` +
+          `${stats.fps} fps ${stats.width}x${stats.height}, ${stats.kbps} of ${stats.availableKbps} kbit/s, ` +
+          `encode ${stats.encodeMs} ms, limited by ${stats.limit}`
+      );
+    }
+  }, STATS_MS);
+}
+
 async function startStream() {
   const stream = await captureStream();
   if (!session || !peer) {
@@ -311,7 +377,11 @@ async function startStream() {
     return;
   }
   session.stream = stream;
-  const call = peer.call(session.conn.peer, stream, { metadata: { app: P.APP, sessionId: session.id } });
+  const startKbps = P.startKbps(session.quality);
+  const call = peer.call(session.conn.peer, stream, {
+    metadata: { app: P.APP, sessionId: session.id },
+    sdpTransform: (sdp) => P.tuneVideoSdp(sdp, startKbps)
+  });
   if (!call) throw new Error("could not place the video call");
   session.call = call;
   call.on("close", () => {
@@ -319,6 +389,7 @@ async function startStream() {
   });
   call.on("error", (error) => logError(`video call: ${error.type || error.message}`));
   applyBitrate();
+  startStatsReports(session);
 }
 
 // Display or quality changed: capture again and swap the track in place,
@@ -408,6 +479,7 @@ function endSession(reason, notifyViewer) {
   if (!session) return;
   const ending = session;
   session = null;
+  clearInterval(ending.statsTimer);
   if (notifyViewer) safeSend(ending.conn, { t: "bye", reason });
   try {
     if (ending.call) ending.call.close();

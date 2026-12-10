@@ -1,7 +1,7 @@
 {
   "name": "jangkau",
   "productName": "Jangkau",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Open-source remote desktop for macOS and Windows. Share your screen or take control of another computer by its ID.",
   "main": "src/main/main.js",
   "license": "MIT",

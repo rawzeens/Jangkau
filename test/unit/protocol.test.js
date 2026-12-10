@@ -53,3 +53,27 @@ test("startKbps follows the quality preset and stays at or below 3000", () => {
   assert.strictEqual(P.startKbps("sharp"), 3000);
   assert.strictEqual(P.startKbps("nonsense"), 3000);
 });
+
+test("warningNotice explains a missing permission and keeps it on screen", () => {
+  const shown = P.warningNotice(["input-permission"], [], true);
+  assert.match(shown.text, /not allowed Accessibility/);
+  assert.match(shown.text, /remove it with − and add it again/);
+  assert.strictEqual(shown.ms, 0);
+});
+
+test("warningNotice announces a permission allowed during the session", () => {
+  const shown = P.warningNotice([], ["input-permission"], true);
+  assert.match(shown.text, /now allows Accessibility/);
+  assert.ok(shown.ms > 0);
+  // With control off, Accessibility is not needed, so there is nothing to announce.
+  assert.strictEqual(P.warningNotice([], ["input-permission"], false), null);
+  assert.strictEqual(P.warningNotice([], [], true), null);
+});
+
+test("warningNotice keeps the warnings still open after one is allowed, and ignores unknown names", () => {
+  const shown = P.warningNotice(["screen-permission"], ["screen-permission", "input-permission"], true);
+  assert.match(shown.text, /^The remote Mac now allows Accessibility/);
+  assert.match(shown.text, /not allowed Screen Recording/);
+  assert.strictEqual(shown.ms, 0);
+  assert.strictEqual(P.warningNotice(["__proto__", "toString", 5], ["constructor"], true), null);
+});

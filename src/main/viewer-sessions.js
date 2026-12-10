@@ -75,13 +75,15 @@ class ViewerSessions {
       if (!(this.test && this.test.hidden)) win.show();
     });
 
-    // While the remote screen has focus, every key goes to the remote computer,
-    // including shortcuts this app would otherwise act on (⌘W, Ctrl+Tab, …).
+    // While the remote screen has focus, every key goes to the remote computer.
+    // The event is not cancelled here: once a key-down is cancelled, Electron never
+    // reports its key-up, and the key would stay pressed on the remote computer.
+    // Menu shortcuts (⌘Q, ⌘W, …) are switched off in setCapture instead, and the page
+    // itself ignores keys while capturing.
     win.webContents.on("before-input-event", (event, input) => {
       if (!state.capture || !state.connected) return;
       if (input.type !== "keyDown" && input.type !== "keyUp") return;
       if (!input.code) return;
-      event.preventDefault();
       win.webContents.send("session:key", { code: input.code, down: input.type === "keyDown", repeat: Boolean(input.isAutoRepeat) });
     });
     win.on("blur", () => {
@@ -152,13 +154,29 @@ class ViewerSessions {
     if (!state) return;
     state.connected = false;
     state.capture = false;
+    if (!webContents.isDestroyed()) webContents.setIgnoreMenuShortcuts(false);
     clearInterval(state.clipTimer);
     state.clipTimer = null;
   }
 
   setCapture(webContents, on) {
     const state = this.get(webContents);
-    if (state) state.capture = Boolean(on);
+    if (!state) return;
+    state.capture = Boolean(on);
+    webContents.setIgnoreMenuShortcuts(state.capture);
+  }
+
+  // Test only: real key presses through the window, as a keyboard would send them.
+  async testKeys(webContents) {
+    if (!this.test) return false;
+    for (const keyCode of ["Enter", "a"]) {
+      webContents.sendInputEvent({ type: "keyDown", keyCode });
+      webContents.sendInputEvent({ type: "char", keyCode });
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      webContents.sendInputEvent({ type: "keyUp", keyCode });
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    }
+    return true;
   }
 
   startClipboardWatch(state) {
@@ -216,6 +234,7 @@ class ViewerSessions {
         if (Object.keys(patch).length) this.store.update(patch);
       })
     );
+    ipcMain.handle("session:test-keys", guard((event) => this.testKeys(event.sender)));
     ipcMain.on(
       "session:test-report",
       guard((event, report) => {

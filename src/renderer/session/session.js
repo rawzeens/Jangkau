@@ -45,6 +45,7 @@ let capturing = false;
 let cmdAsCtrl = true;
 let answerTimer = null;
 let statsTimer = null;
+let hostStats = null;
 let moveTimer = null;
 let pendingMove = null;
 let noticeTimer = null;
@@ -220,8 +221,9 @@ function onCall(incoming) {
     } catch {}
   }
   call = incoming;
-  call.answer();
+  call.answer(undefined, { sdpTransform: (sdp) => P.tuneVideoSdp(sdp, P.startKbps(els.quality.value)) });
   call.on("stream", (stream) => {
+    lowLatency(incoming);
     els.video.srcObject = stream;
     els.video.play().catch(() => {});
   });
@@ -229,6 +231,37 @@ function onCall(incoming) {
     if (call === incoming) fail("Session ended", "The picture from the other computer stopped.");
   });
   call.on("error", () => {});
+}
+
+// Show each frame as soon as it is decoded instead of buffering for smoothness:
+// for remote control, a picture that keeps up with the mouse matters more.
+function lowLatency(mediaCall) {
+  const pc = mediaCall && mediaCall.peerConnection;
+  if (!pc) return;
+  for (const receiver of pc.getReceivers()) {
+    if (!receiver.track || receiver.track.kind !== "video") continue;
+    try {
+      receiver.playoutDelayHint = 0;
+    } catch {}
+    try {
+      receiver.jitterBufferTarget = 0;
+    } catch {}
+  }
+}
+
+function cleanStats(msg) {
+  const text = (value, max) => String(value || "").replace(/[^\w .,()/+-]/g, "").slice(0, max);
+  const count = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Math.round(Number(value))) : 0);
+  return {
+    codec: text(msg.codec, 16),
+    encoder: text(msg.encoder, 48),
+    hardware: msg.hardware === true,
+    limit: text(msg.limit, 16),
+    fps: count(msg.fps),
+    kbps: count(msg.kbps),
+    availableKbps: count(msg.availableKbps),
+    encodeMs: count(msg.encodeMs)
+  };
 }
 
 async function onMessage(msg) {
@@ -254,6 +287,9 @@ async function onMessage(msg) {
       break;
     case "denied":
       fail("Not connected", P.DENY_TEXT[msg.reason] || P.DENY_TEXT["bad-request"]);
+      break;
+    case "stats":
+      hostStats = cleanStats(msg);
       break;
     case "accepted":
       clearTimeout(answerTimer);
@@ -361,6 +397,8 @@ function setCapture(on) {
   if (next === capturing) return;
   capturing = next;
   els.stage.classList.toggle("capturing", capturing);
+  // A focused toolbar button would otherwise react to Enter or Space as well.
+  if (capturing && document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   if (!capturing) releaseHeld();
   api.setCapture(capturing);
   if (host) renderHeader();
@@ -424,6 +462,11 @@ function mapCode(code) {
   return code;
 }
 
+const MODIFIER_CODES = new Set([
+  "ShiftLeft", "ShiftRight", "ControlLeft", "ControlRight", "AltLeft", "AltRight",
+  "MetaLeft", "MetaRight", "CapsLock", "Fn", "FnLock"
+]);
+
 api.onKey(({ code, down }) => {
   if (!canControl() || !capturing) return;
   if (down) {
@@ -434,8 +477,31 @@ api.onKey(({ code, down }) => {
     const sent = held.get(code) || mapCode(code);
     held.delete(code);
     send({ t: "in", a: "key", code: sent, down: false });
+    // macOS does not report the release of a key pressed together with ⌘ (⌘C, ⌘V, …),
+    // so letting go of ⌘ lets go of those keys on the remote computer too.
+    if (code === "MetaLeft" || code === "MetaRight") {
+      for (const [other, otherSent] of held) {
+        if (MODIFIER_CODES.has(other)) continue;
+        held.delete(other);
+        send({ t: "in", a: "key", code: otherSent, down: false });
+      }
+    }
   }
 });
+
+// While the keyboard goes to the remote computer, keys must not also act on this
+// window: Enter or Space on a focused button, Tab moving the focus, and so on.
+for (const type of ["keydown", "keypress", "keyup"]) {
+  window.addEventListener(
+    type,
+    (event) => {
+      if (!capturing) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    true
+  );
+}
 
 function releaseHeld() {
   for (const sent of held.values()) send({ t: "in", a: "key", code: sent, down: false });
@@ -607,7 +673,7 @@ async function readStats() {
   const pc = call && call.peerConnection;
   if (!pc) return null;
   const report = await pc.getStats();
-  const out = { rtt: null, fps: null, width: null, height: null, relay: false, frames: 0 };
+  const out = { rtt: null, fps: null, width: null, height: null, relay: false, frames: 0, decoder: "", decodeMs: 0, bufferMs: 0 };
   report.forEach((s) => {
     if (s.type === "candidate-pair" && s.state === "succeeded" && s.nominated) {
       if (typeof s.currentRoundTripTime === "number") out.rtt = Math.round(s.currentRoundTripTime * 1000);
@@ -619,6 +685,9 @@ async function readStats() {
       out.width = s.frameWidth || null;
       out.height = s.frameHeight || null;
       out.frames = s.framesDecoded || 0;
+      out.decoder = s.decoderImplementation || "";
+      if (s.framesDecoded) out.decodeMs = Math.round((s.totalDecodeTime / s.framesDecoded) * 1000);
+      if (s.jitterBufferEmittedCount) out.bufferMs = Math.round((s.jitterBufferDelay / s.jitterBufferEmittedCount) * 1000);
     }
   });
   return out;
@@ -629,14 +698,25 @@ function startStats() {
   statsTimer = setInterval(async () => {
     const s = await readStats().catch(() => null);
     if (!s) return;
+    const h = hostStats;
+    const limits = { bandwidth: "slowed by the network", cpu: "slowed by the other computer's processor" };
     els.stats.textContent = [
       s.rtt !== null ? `${s.rtt} ms` : null,
       s.fps ? `${Math.round(s.fps)} fps` : null,
       s.width ? `${s.width}×${s.height}` : null,
-      s.relay ? "relayed" : "direct"
+      s.relay ? "relayed" : "direct",
+      h && h.codec ? `${h.codec}${h.hardware ? " hw" : ""}` : null,
+      h && limits[h.limit] ? limits[h.limit] : null
     ]
       .filter(Boolean)
       .join(" · ");
+    els.stats.title = [
+      h ? `Encoder: ${h.codec || "?"} ${h.encoder || "?"}${h.hardware ? " (hardware)" : ""}, ${h.encodeMs} ms per frame` : null,
+      h ? `Sending ${h.kbps} of ${h.availableKbps} kbit/s available, ${h.fps} fps, limited by ${h.limit}` : null,
+      `Decoder: ${s.decoder || "?"}, ${s.decodeMs} ms per frame, buffer ${s.bufferMs} ms`
+    ]
+      .filter(Boolean)
+      .join("\n");
   }, 2000);
 }
 
@@ -656,6 +736,16 @@ async function runTest() {
   }
   const before = await readStats().catch(() => null);
   const accepted = { control, platform: host && host.platform, displays: host ? host.displays.length : 0, clipboard: host && host.clipboard };
+  // Keys through the real window path first: Enter and A, each pressed and released.
+  // Turning capture off releases held keys, so look before that: none may be left.
+  let keysStillHeld = null;
+  if (control) {
+    setCapture(true);
+    await api.testKeys();
+    await sleep(300);
+    keysStillHeld = [...held.keys()];
+    setCapture(false);
+  }
   send({ t: "in", a: "move", x: 0.5, y: 0.5 });
   send({ t: "in", a: "down", b: 0, x: 0.25, y: 0.75 });
   send({ t: "in", a: "up", b: 0, x: 0.25, y: 0.75 });
@@ -678,6 +768,8 @@ async function runTest() {
     statsBefore: before,
     statsAfter: after,
     quality: els.quality.value,
+    keysStillHeld,
+    hostStats,
     files
   });
 }

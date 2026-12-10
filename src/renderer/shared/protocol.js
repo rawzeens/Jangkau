@@ -10,8 +10,8 @@
 (function () {
   const QUALITY = Object.freeze({
     low: Object.freeze({ label: "Low bandwidth", maxWidth: 1280, maxHeight: 800, fps: 15, bitrate: 1200000 }),
-    balanced: Object.freeze({ label: "Balanced", maxWidth: 1920, maxHeight: 1200, fps: 30, bitrate: 4000000 }),
-    sharp: Object.freeze({ label: "Sharp", maxWidth: 3840, maxHeight: 2400, fps: 30, bitrate: 12000000 })
+    balanced: Object.freeze({ label: "Balanced", maxWidth: 2560, maxHeight: 1600, fps: 30, bitrate: 8000000 }),
+    sharp: Object.freeze({ label: "Sharp", maxWidth: 3840, maxHeight: 2400, fps: 30, bitrate: 16000000 })
   });
 
   const DENY_TEXT = Object.freeze({
@@ -32,12 +32,73 @@
       .trim();
   }
 
-  window.JangkauProtocol = Object.freeze({
+  // First kbit/s of a session. WebRTC otherwise starts near 300 and takes many
+  // seconds to climb, which shows as a slow, blurry picture at the start.
+  function startKbps(preset) {
+    const quality = QUALITY[preset] || QUALITY.balanced;
+    return Math.min(3000, Math.round(quality.bitrate / 2000));
+  }
+
+  // Rewrites the video part of an offer or answer:
+  // - H.264 first, so both ends use the graphics chip to encode and decode
+  //   (VideoToolbox on a Mac, Media Foundation on Windows). VP8 and the rest stay as fallback.
+  // - x-google-start-bitrate on every video codec, for a sharp picture from the first second.
+  function tuneVideoSdp(sdp, kbps) {
+    const eol = sdp.includes("\r\n") ? "\r\n" : "\n";
+    const lines = sdp.split(eol);
+    const m = lines.findIndex((line) => line.startsWith("m=video "));
+    if (m < 0) return sdp;
+    let end = lines.findIndex((line, i) => i > m && line.startsWith("m="));
+    if (end < 0) end = lines.length;
+
+    const names = new Map();
+    const fmtp = new Map();
+    for (let i = m + 1; i < end; i += 1) {
+      const map = /^a=rtpmap:(\d+) ([^/]+)\//.exec(lines[i]);
+      if (map) names.set(map[1], map[2].toUpperCase());
+      const params = /^a=fmtp:(\d+) (.*)$/.exec(lines[i]);
+      if (params) fmtp.set(params[1], { index: i, value: params[2] });
+    }
+
+    const rank = (pt) => {
+      if (names.get(pt) !== "H264") return 2;
+      return /packetization-mode=1/.test((fmtp.get(pt) || {}).value || "") ? 0 : 1;
+    };
+    const head = lines[m].split(" ").slice(0, 3);
+    const payloads = lines[m].split(" ").slice(3);
+    lines[m] = head
+      .concat(payloads.map((pt, i) => [pt, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([pt]) => pt))
+      .join(" ");
+
+    const rate = Math.max(100, Math.min(10000, Math.round(Number(kbps) || 0)));
+    if (kbps) {
+      const extra = [];
+      for (const [pt, name] of names) {
+        if (["RTX", "RED", "ULPFEC", "FLEXFEC-03"].includes(name)) continue;
+        const current = fmtp.get(pt);
+        if (current) {
+          if (!current.value.includes("x-google-start-bitrate")) lines[current.index] += `;x-google-start-bitrate=${rate}`;
+        } else {
+          extra.push(`a=fmtp:${pt} x-google-start-bitrate=${rate}`);
+        }
+      }
+      let at = end;
+      while (at > m + 1 && lines[at - 1] === "") at -= 1;
+      lines.splice(at, 0, ...extra);
+    }
+    return lines.join(eol);
+  }
+
+  const api = Object.freeze({
     APP: "jangkau",
     VERSION: 1,
     FILE_CHUNK: 64 * 1024,
     QUALITY,
     DENY_TEXT,
-    formatId
+    formatId,
+    startKbps,
+    tuneVideoSdp
   });
+  if (typeof window !== "undefined") window.JangkauProtocol = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

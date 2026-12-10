@@ -5,7 +5,7 @@ const assert = require("node:assert");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { InputInjector } = require("../../src/main/input");
+const { InputInjector, STUCK_KEY_MS } = require("../../src/main/input");
 
 function injector(platform, toScreenPoint) {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "jangkau-input-")), "log.txt");
@@ -56,4 +56,36 @@ test("releaseAll asks the helper to let go of everything", () => {
   const { injector: input, lines } = injector("darwin");
   input.releaseAll();
   assert.deepEqual(lines(), ["R"]);
+});
+
+test("a key with no key-up or repeat is released after STUCK_KEY_MS", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { injector: i, lines } = injector("darwin");
+  i.handle({ a: "key", code: "Enter", down: true });
+  t.mock.timers.tick(STUCK_KEY_MS - 1);
+  assert.deepStrictEqual(lines(), ["K 36 1"]);
+  t.mock.timers.tick(1);
+  assert.deepStrictEqual(lines(), ["K 36 1", "K 36 0"]);
+});
+
+test("repeats keep a held key down; its key-up cancels the timer", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { injector: i, lines } = injector("darwin");
+  i.handle({ a: "key", code: "Backspace", down: true });
+  t.mock.timers.tick(STUCK_KEY_MS - 100);
+  i.handle({ a: "key", code: "Backspace", down: true });
+  t.mock.timers.tick(STUCK_KEY_MS - 100);
+  i.handle({ a: "key", code: "Backspace", down: false });
+  t.mock.timers.tick(STUCK_KEY_MS * 2);
+  assert.deepStrictEqual(lines(), ["K 51 1", "K 51 1", "K 51 0"]);
+});
+
+test("held modifiers are not released by the timer, and releaseAll clears pending timers", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { injector: i, lines } = injector("win32");
+  i.handle({ a: "key", code: "ShiftLeft", down: true });
+  i.handle({ a: "key", code: "KeyA", down: true });
+  i.releaseAll();
+  t.mock.timers.tick(STUCK_KEY_MS * 2);
+  assert.deepStrictEqual(lines(), ["K 160 1 0", "K 65 1 0", "R"]);
 });

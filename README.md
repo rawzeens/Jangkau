@@ -60,11 +60,11 @@ The Jangkau window lists both with an *Allow* button. A Mac that only reaches ot
 
 - Click the remote screen to send your keyboard to it; click the toolbar to take it back.
 - *Display* switches between the remote computer's screens.
-- *Quality*: Low bandwidth (15 fps, up to 1280 px wide), Balanced (30 fps, up to 1920 px), Sharp (30 fps, full resolution).
+- *Quality*: Low bandwidth (15 fps, up to 1280 px wide), Balanced (30 fps, up to 2560 px), Sharp (30 fps, full resolution). The video uses the graphics chip (H.264) where there is one, and adapts to the network.
 - *⌘ as Ctrl* appears when a Mac controls a Windows PC, so ⌘C, ⌘V and the rest do what you expect.
 - *Send file*, or drop files on the window. They land in `Downloads/Jangkau` on the other computer.
 - Copied text moves between both computers while control is on. Switch this off in Settings.
-- The status line shows round-trip time, frame rate, resolution, and whether the connection is direct or relayed.
+- The status line shows round-trip time, frame rate, resolution, whether the connection is direct or relayed, the video codec (*hw* when the graphics chip encodes it) and, when the picture is held back, whether the network or the other computer's processor is the reason. Hover it for encoder, decoder and bitrate details.
 
 ## How it works
 

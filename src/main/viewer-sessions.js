@@ -4,7 +4,6 @@
 // The unattended password stays in this process: the window only ever sees the
 // one-time proof computed from it.
 
-const os = require("os");
 const { clipboard } = require("electron");
 const auth = require("./auth");
 const config = require("./config");
@@ -110,7 +109,7 @@ class ViewerSessions {
       hostPeer: config.peerIdFor(state.targetId),
       hasPassword: Boolean(state.password),
       peer: this.peerOptions(),
-      me: { id: c.id, name: c.deviceName || os.hostname(), platform: process.platform },
+      me: { id: c.id, name: config.deviceName(c), platform: process.platform },
       prefs: { quality: c.quality, cmdAsCtrl: c.cmdAsCtrl, shareClipboard: c.shareClipboard },
       test: this.test ? { script: true } : null
     };

@@ -59,8 +59,32 @@ if [[ -d "$dest/Jangkau.app" ]]; then
   updating=1
 fi
 
-osascript -e 'tell application "Jangkau" to quit' >/dev/null 2>&1 || true
-sleep 1
+# Jangkau must really have quit before its files are replaced: a copy still running
+# from a deleted bundle fails every macOS permission check, and `open` below would
+# only bring that old copy to the front instead of starting the new version.
+APP_PROCESS="${JANGKAU_PROCESS:-Jangkau}"
+running() { pgrep -x "$APP_PROCESS" >/dev/null 2>&1; }
+wait_quit() {
+  local i
+  for ((i = 0; i < $1; i++)); do
+    running || return 0
+    sleep 0.5
+  done
+  ! running
+}
+if running; then
+  echo "Quitting Jangkau…"
+  # In the background: macOS may first ask whether Terminal may control Jangkau.
+  osascript -e "tell application \"$APP_PROCESS\" to quit" >/dev/null 2>&1 &
+  quitter=$!
+  disown "$quitter" 2>/dev/null || true
+  wait_quit 30 || { pkill -x "$APP_PROCESS" 2>/dev/null || true; wait_quit 10; } || { pkill -9 -x "$APP_PROCESS" 2>/dev/null || true; wait_quit 4; } || true
+  kill "$quitter" 2>/dev/null || true
+  if running; then
+    echo "Jangkau is still running. Quit it from its menu bar icon and run this installer again." >&2
+    exit 1
+  fi
+fi
 rm -rf "$dest/Jangkau.app"
 ditto "$mount/Jangkau.app" "$dest/Jangkau.app"
 # The build is not notarized by Apple yet; without this macOS refuses to open it.

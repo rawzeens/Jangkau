@@ -925,6 +925,7 @@ async function runTest() {
   // Turning capture off releases held keys, so look before that: none may be left.
   let keysStillHeld = null;
   let buttonsStillHeld = null;
+  let stall = null;
   if (control) {
     setCapture(true);
     await api.testKeys();
@@ -935,6 +936,20 @@ async function runTest() {
     await api.testMouse(Math.round(rect.left + rect.width * 0.3), Math.round(rect.top + rect.height * 0.3));
     await sleep(300);
     buttonsStillHeld = [...heldButtons];
+    // A double-click, a pause, one more click: counted here, sent with each press.
+    await api.testClicks(Math.round(rect.left + rect.width * 0.5), Math.round(rect.top + rect.height * 0.5));
+    await sleep(300);
+    // The control check: no answer for too long marks input as stuck, says so and holds
+    // moves back; the next answer clears it and the newest move goes out.
+    lastPong = performance.now() - STALL_MS - 1;
+    ping();
+    stall = { stalled, notice: els.notice.hidden ? "" : els.notice.textContent };
+    pendingMove = { x: 0.1, y: 0.1, bs: 0 };
+    flushMove();
+    stall.moveHeld = Boolean(pendingMove);
+    await sleep(1500);
+    stall.recovered = !stalled;
+    stall.moveSent = !pendingMove;
     setCapture(false);
   }
   send({ t: "in", a: "move", x: 0.5, y: 0.5 });
@@ -972,6 +987,9 @@ async function runTest() {
     quality: els.quality.value,
     keysStillHeld,
     buttonsStillHeld,
+    inputMs,
+    hostFeatures,
+    stall,
     hostStats,
     fullScreen,
     files

@@ -64,7 +64,7 @@ The Jangkau window lists both with an *Allow* button. A Mac that only reaches ot
 - *⌘ as Ctrl* appears when a Mac controls a Windows PC, so ⌘C, ⌘V and the rest do what you expect.
 - *Send File…*, or drop files on the window. They land in `Downloads/Jangkau` on the other computer.
 - Copied text moves between both computers while control is on. Switch this off in Settings.
-- The status line shows round-trip time, frame rate, resolution, whether the connection is direct or relayed, the video codec (*hw* when the graphics chip encodes it) and, when the picture is held back, whether the network or the other computer's processor is the reason. Hover it for encoder, decoder and bitrate details.
+- The status line shows round-trip time, the input delay (how long clicks and keys take to reach the other computer and back), frame rate, resolution, whether the connection is direct or relayed, the video codec (*hw* when the graphics chip encodes it) and, when the picture is held back, whether the network or the other computer's processor is the reason. Hover it for encoder, decoder and bitrate details. If clicks and keys stop getting through while the picture keeps coming, a notice says so.
 
 ## How it works
 

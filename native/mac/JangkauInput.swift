@@ -91,13 +91,17 @@ func move(_ point: CGPoint) {
     }
 }
 
-func button(_ button: Int, down: Bool, at point: CGPoint) {
+// clicks: clicks in a row as the viewer counted them. Without it the count is guessed
+// from when presses arrive here, which a slow network can bunch into a double-click.
+func button(_ button: Int, down: Bool, at point: CGPoint, clicks: Int? = nil) {
     lastPoint = point
     let k = kinds(button)
     if down {
         let now = ProcessInfo.processInfo.systemUptime
         let near = abs(point.x - lastDownPoint.x) <= 4 && abs(point.y - lastDownPoint.y) <= 4
-        if button == lastDownButton && near && now - lastDownAt <= NSEvent.doubleClickInterval {
+        if let clicks = clicks, (1...9).contains(clicks) {
+            clickCount = Int64(clicks)
+        } else if button == lastDownButton && near && now - lastDownAt <= NSEvent.doubleClickInterval {
             clickCount += 1
         } else {
             clickCount = 1
@@ -107,6 +111,7 @@ func button(_ button: Int, down: Bool, at point: CGPoint) {
         lastDownPoint = point
         buttonsDown.insert(button)
     } else {
+        if let clicks = clicks, (1...9).contains(clicks) { clickCount = Int64(clicks) }
         buttonsDown.remove(button)
     }
     let event = CGEvent(mouseEventSource: source, mouseType: down ? k.down : k.up, mouseCursorPosition: point, mouseButton: k.button)
@@ -157,7 +162,7 @@ while let line = readLine() {
         move(CGPoint(x: x, y: y))
     case "D", "U":
         guard let b = number(parts, 1), let x = number(parts, 2), let y = number(parts, 3) else { print("ERR bad button"); continue }
-        button(Int(b), down: command == "D", at: CGPoint(x: x, y: y))
+        button(Int(b), down: command == "D", at: CGPoint(x: x, y: y), clicks: number(parts, 4).map { Int($0) })
     case "W":
         guard let dx = number(parts, 1), let dy = number(parts, 2) else { print("ERR bad wheel"); continue }
         wheel(dx: Int32(max(-10000, min(10000, dx))), dy: Int32(max(-10000, min(10000, dy))))

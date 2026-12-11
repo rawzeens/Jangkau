@@ -20,8 +20,8 @@ Both sides rewrite the video part of the media call's offer and answer (`tuneVid
    - `{ t: "waiting", note }`: the person at the host is being asked. `note: "no-password-set"` means the viewer offered a password but the host has none.
    - `{ t: "denied", reason }` with `busy`, `declined`, `timeout`, `bad-password`, `locked`, `version`, `cancelled` or `bad-request`, after which the host closes the connection.
 4. On success the host sends
-   `{ t: "accepted", control, displays: [{ id, label, primary, width, height }], displayId, hostName, hostId, platform, clipboard, warnings }`
-   and then calls the viewer with the screen stream (metadata `{ app: "jangkau", sessionId }`). `warnings` may contain `screen-permission`, `input-permission` and `input-unavailable`.
+   `{ t: "accepted", control, displays: [{ id, label, primary, width, height }], displayId, hostName, hostId, platform, clipboard, warnings, features }`
+   and then calls the viewer with the screen stream (metadata `{ app: "jangkau", sessionId }`). `warnings` may contain `screen-permission`, `input-permission` and `input-unavailable`. `features` lists what the host understands beyond the base protocol: `pong` (it answers `ping`) and `clicks` (it takes `n` with presses). Older hosts send no `features`.
 
 ## During a session
 
@@ -30,7 +30,8 @@ Viewer → host:
 | Message | Meaning |
 |---|---|
 | `{ t: "in", a: "move", x, y, bs }` | Pointer position, `x` and `y` from 0 to 1 across the shown display. `bs` is the buttons really held on the viewer (1 left, 2 right, 4 middle): the host lets go of any button it pressed that is not in it |
-| `{ t: "in", a: "down" \| "up", b, x, y }` | Button 0 left, 1 middle, 2 right |
+| `{ t: "in", a: "down" \| "up", b, n, x, y }` | Button 0 left, 1 middle, 2 right. `n` is the click count (2 for the second press of a double-click), counted on the viewer with its own clock (500 ms, 5 px), so presses bunched together by a slow network are not taken as a double-click |
+| `{ t: "ping", i }` | Sent once a second when the host lists `pong`. It travels with the input, so its answer shows whether clicks and keys get through |
 | `{ t: "in", a: "wheel", dx, dy }` | Scroll in CSS pixels, positive is right/down |
 | `{ t: "in", a: "key", code, down }` | `code` is a `KeyboardEvent.code` (physical key) |
 | `{ t: "display", id }` | Show another display |
@@ -53,6 +54,7 @@ Host → viewer:
 | `{ t: "file-ready", fid, name }` / `{ t: "file-done", fid, name }` / `{ t: "file-error", fid, reason }` | File transfer progress |
 | `{ t: "error", reason }` | `capture-failed` or `switch-failed` |
 | `{ t: "bye", reason }` | The host ended the session |
+| `{ t: "pong", i }` | Answer to `ping`. The viewer shows the round trip as the input delay; no answer for 2.5 s marks input as stuck |
 | `{ t: "stats", codec, encoder, hardware, limit, fps, width, height, kbps, availableKbps, encodeMs }` | Every 2 seconds: what the video encoder is doing. `limit` is WebRTC's `qualityLimitationReason` (`none`, `bandwidth`, `cpu`, `other`). Viewers that don't know this message ignore it |
 
 Input, clipboard and file messages are ignored unless control is on. The host's main process checks this again before anything reaches the operating system.

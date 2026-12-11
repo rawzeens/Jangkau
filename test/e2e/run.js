@@ -121,6 +121,17 @@ const SCENARIOS = {
       assert.ok(mouseDown > bDown && mouseUp > mouseDown, `mouse pressed and released (${JSON.stringify(run.input.slice(mouseDown, mouseDown + 6))})`);
       assert.ok(dragged.length <= 1, `only the drag moved with the button down, then the lost release was sent (${JSON.stringify(run.input.slice(mouseDown, mouseUp + 2))})`);
       assert.ok(run.input[mouseUp + 1] && run.input[mouseUp + 1].startsWith("M "), "the move after the release went through as a plain move");
+      // Clicks are counted in the viewer: the lost-release press, then a double-click and,
+      // after a pause, a single click again. The host passes each count to the helper.
+      const counts = run.input.filter((l) => /^D 0 \S+ \S+ \d$/.test(l)).map((l) => l.split(" ")[4]);
+      assert.deepEqual(counts, ["1", "1", "2", "1"], `click counts from the viewer (${JSON.stringify(run.input.filter((l) => l.startsWith("D ") || l.startsWith("U ")))})`);
+      // The control check runs over the input channel and gets answered.
+      assert.ok(r.hostFeatures.includes("pong") && r.hostFeatures.includes("clicks"), "host lists its features");
+      assert.ok(Number.isFinite(r.inputMs) && r.inputMs >= 0, `input delay measured (${r.inputMs})`);
+      // No answer for too long: input counts as stuck, the person is told, moves wait.
+      const st = r.stall;
+      assert.ok(st && st.stalled && /not reaching/.test(st.notice), `stuck input is shown (${JSON.stringify(st)})`);
+      assert.ok(st.moveHeld && st.recovered && st.moveSent, `moves wait while stuck and go out after (${JSON.stringify(st)})`);
       assert.deepEqual(run.received, ["jangkau-test.bin"]);
       assert.ok(fs.readFileSync(path.join(run.downloads, "jangkau-test.bin")).equals(expectedFileBytes()), "file arrived intact");
       assert.equal(r.quality, "low");

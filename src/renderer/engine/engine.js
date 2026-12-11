@@ -217,7 +217,10 @@ async function beginSession(conn, info) {
     hostId: info.hostId,
     platform: info.platform,
     clipboard: info.clipboard,
-    warnings: info.warnings
+    warnings: info.warnings,
+    // What this host understands beyond the base protocol, so a newer viewer knows
+    // what to expect: "pong" answers ping, "clicks" takes the click count with presses.
+    features: ["pong", "clicks"]
   });
   try {
     await startStream();
@@ -423,6 +426,8 @@ function inputMessage(msg) {
     b: Number(msg.b),
     // Buttons really held on the viewer's side, with a move: lets the host drop a stuck one.
     bs: Number.isInteger(msg.bs) && msg.bs >= 0 && msg.bs < 32 ? msg.bs : undefined,
+    // Clicks in a row as counted on the viewer, with a press.
+    n: Number.isInteger(msg.n) && msg.n >= 1 && msg.n <= 9 ? msg.n : undefined,
     dx: Number(msg.dx),
     dy: Number(msg.dy),
     code: typeof msg.code === "string" ? msg.code.slice(0, 32) : undefined,
@@ -436,6 +441,10 @@ async function onSessionMessage(conn, msg) {
   switch (msg.t) {
     case "in":
       if (session.control) api.input(id, inputMessage(msg));
+      break;
+    case "ping":
+      // Comes over the same channel as input: its answer shows whether input gets through.
+      safeSend(conn, { t: "pong", i: Number.isInteger(msg.i) ? msg.i : 0 });
       break;
     case "display":
       if (session.displays.some((d) => d.id === msg.id) && msg.id !== session.displayId) {

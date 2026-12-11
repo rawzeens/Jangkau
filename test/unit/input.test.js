@@ -116,3 +116,13 @@ test("releaseAll forgets held buttons, so no second release follows", () => {
   input.handle({ a: "move", x: 0, y: 0, bs: 0 }, BOUNDS);
   assert.deepStrictEqual(lines(), ["D 0 100 50", "R", "M 100 50"]);
 });
+
+test("the viewer's click count goes to the helper with each press", () => {
+  const { injector: input, lines } = injector("darwin");
+  input.handle({ a: "down", b: 0, n: 2, x: 0, y: 0 }, BOUNDS);
+  input.handle({ a: "up", b: 0, n: 2, x: 0, y: 0 }, BOUNDS);
+  input.handle({ a: "down", b: 0, n: 0, x: 0, y: 0 }, BOUNDS);
+  input.handle({ a: "up", b: 0, n: "3", x: 0, y: 0 }, BOUNDS);
+  input.handle({ a: "down", b: 2, n: 12, x: 0, y: 0 }, BOUNDS);
+  assert.deepStrictEqual(lines(), ["D 0 100 50 2", "U 0 100 50 2", "D 0 100 50", "U 0 100 50", "D 2 100 50"]);
+});

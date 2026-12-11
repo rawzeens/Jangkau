@@ -417,7 +417,9 @@ function stopPing() {
   clearInterval(pingTimer);
   pingTimer = null;
   pings.clear();
-  setStalled(false);
+  // The session is over: no "getting through again" notice.
+  if (stalled && noticeKind === "stalled") notice("");
+  stalled = false;
 }
 
 function ping() {

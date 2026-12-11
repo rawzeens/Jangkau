@@ -107,3 +107,15 @@ test("staleButtons releases nothing without a real button state", () => {
   for (const state of [undefined, null, "0", 1.5, -1, NaN]) assert.deepStrictEqual(P.staleButtons(held, state), []);
   assert.deepStrictEqual(P.staleButtons(new Set([7, "x"]), 0), [], "only buttons 0, 1 and 2 exist");
 });
+
+test("clickCount counts presses in a row by this computer's clock and position", () => {
+  const first = { b: 0, at: 1000, x: 100, y: 100, n: 1 };
+  assert.strictEqual(P.clickCount(null, { b: 0, at: 0, x: 0, y: 0 }), 1);
+  assert.strictEqual(P.clickCount(first, { b: 0, at: 1300, x: 103, y: 98 }), 2, "quick and close: a double-click");
+  assert.strictEqual(P.clickCount({ ...first, n: 2 }, { b: 0, at: 1200, x: 100, y: 100 }), 3, "triple-click");
+  assert.strictEqual(P.clickCount(first, { b: 0, at: 1000 + P.CLICK.ms + 1, x: 100, y: 100 }), 1, "too slow");
+  assert.strictEqual(P.clickCount(first, { b: 0, at: 1100, x: 100 + P.CLICK.px + 1, y: 100 }), 1, "moved away");
+  assert.strictEqual(P.clickCount(first, { b: 2, at: 1100, x: 100, y: 100 }), 1, "another button");
+  assert.strictEqual(P.clickCount(first, { b: 0, at: 900, x: 100, y: 100 }), 1, "clock went back");
+  assert.strictEqual(P.clickCount({ ...first, n: P.CLICK.max }, { b: 0, at: 1100, x: 100, y: 100 }), P.CLICK.max, "capped");
+});

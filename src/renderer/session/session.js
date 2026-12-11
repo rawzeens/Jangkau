@@ -121,6 +121,7 @@ function fail(title, text) {
   setCapture(false);
   releaseHeld();
   stopStats();
+  stopPing();
   setDot("offline");
   if (!host) els.hostName.textContent = "Not connected";
   api.disconnected();
@@ -333,7 +334,12 @@ async function onMessage(msg) {
       waitForAnswer(20000, "The other computer accepted but its screen never arrived.");
       if (els.quality.value !== "balanced") send({ t: "quality", preset: els.quality.value });
       showWarnings(msg.warnings || []);
+      hostFeatures = Array.isArray(msg.features) ? msg.features.filter((f) => typeof f === "string").slice(0, 16) : [];
       startStats();
+      startPing();
+      break;
+    case "pong":
+      onPong(msg.i);
       break;
     case "warnings":
       if (host) showWarnings(msg.warnings);
@@ -394,6 +400,55 @@ els.video.addEventListener("loadeddata", () => {
   clearTimeout(answerTimer);
   hideOverlay();
 });
+
+// ---------- control check ----------
+
+// Once a second a ping goes over the same channel as clicks and keys. Its answer gives
+// the input delay; no answer means input is stuck behind a bad line, which the picture
+// (on its own connection) would not show.
+function startPing() {
+  stopPing();
+  if (!hostFeatures.includes("pong")) return;
+  lastPong = performance.now();
+  pingTimer = setInterval(ping, 1000);
+}
+
+function stopPing() {
+  clearInterval(pingTimer);
+  pingTimer = null;
+  pings.clear();
+  setStalled(false);
+}
+
+function ping() {
+  if (!host || !conn || !conn.open || ended) return;
+  const now = performance.now();
+  pingSeq += 1;
+  pings.set(pingSeq, now);
+  if (pings.size > 30) pings.delete(pings.keys().next().value);
+  send({ t: "ping", i: pingSeq });
+  setStalled(control && now - lastPong > STALL_MS);
+}
+
+function onPong(i) {
+  const now = performance.now();
+  if (pings.has(i)) inputMs = Math.round(now - pings.get(i));
+  for (const key of [...pings.keys()]) if (key <= i) pings.delete(key);
+  lastPong = now;
+  setStalled(false);
+}
+
+function setStalled(next) {
+  if (next === stalled) return;
+  stalled = next;
+  if (stalled) {
+    notice(`Clicks and keys are not reaching ${host ? host.hostName : "the other computer"} right now. They go through as soon as the connection recovers.`, 0, "stalled");
+  } else if (noticeKind === "stalled") {
+    notice("Clicks and keys are getting through again.", 2500, "recovered");
+  }
+  // Moves held back while stalled: the newest goes out now.
+  if (!stalled && pendingMove && !moveTimer) moveTimer = setTimeout(flushMove, 0);
+}
 
 // ---------- input ----------
 
@@ -704,6 +759,15 @@ function transferRow(name, size) {
 }
 
 async function sendOneFile(file) {
+  filesSending += 1;
+  try {
+    return await sendFileChunks(file);
+  } finally {
+    filesSending -= 1;
+  }
+}
+
+async function sendFileChunks(file) {
   const fid = Math.random().toString(36).slice(2, 12);
   const row = transferRow(file.name, file.size);
   const ready = waitFor(fid, "ready");
@@ -721,8 +785,8 @@ async function sendOneFile(file) {
       row.failed("Stopped");
       return { ok: false, reason: "stopped" };
     }
-    // Keep the channel short so mouse and keys stay responsive during a transfer.
-    while (conn && ((conn.dataChannel && conn.dataChannel.bufferedAmount > 1000000) || conn.bufferSize > 8)) await sleep(15);
+    // Keep the channel short so clicks and keys, queued behind the file, stay responsive.
+    while (conn && ((conn.dataChannel && conn.dataChannel.bufferedAmount > 256 * 1024) || conn.bufferSize > 8)) await sleep(15);
     const chunk = await file.slice(offset, offset + P.FILE_CHUNK).arrayBuffer();
     send({ t: "file-chunk", fid, data: chunk });
     offset += chunk.byteLength;
@@ -814,6 +878,7 @@ function startStats() {
     const limits = { bandwidth: "slowed by the network", cpu: "slowed by the other computer's processor" };
     const parts = [
       s.rtt !== null ? `${s.rtt} ms` : null,
+      inputMs !== null ? `input ${inputMs} ms` : null,
       s.fps ? `${Math.round(s.fps)} fps` : null,
       s.width ? `${s.width}×${s.height}` : null,
       s.relay ? "relayed" : "direct",
@@ -830,7 +895,8 @@ function startStats() {
     els.stats.title = [
       h ? `Encoder: ${h.codec || "?"} ${h.encoder || "?"}${h.hardware ? " (hardware)" : ""}, ${h.encodeMs} ms per frame` : null,
       h ? `Sending ${h.kbps} of ${h.availableKbps} kbit/s available, ${h.fps} fps, limited by ${h.limit}` : null,
-      `Decoder: ${s.decoder || "?"}, ${s.decodeMs} ms per frame, buffer ${s.bufferMs} ms`
+      `Decoder: ${s.decoder || "?"}, ${s.decodeMs} ms per frame, buffer ${s.bufferMs} ms`,
+      inputMs !== null ? `Input: clicks and keys reach the other computer and back in ${inputMs} ms` : null
     ]
       .filter(Boolean)
       .join("\n");

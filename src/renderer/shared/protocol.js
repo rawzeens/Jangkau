@@ -2,9 +2,9 @@
 
 // Shared by the engine (host side) and the session window (viewer side).
 // Messages travel over one reliable PeerJS data connection as small objects:
-//   viewer → host  hello · proof · in · display · quality · clip · file-begin/chunk/end/abort · bye
+//   viewer → host  hello · proof · in · ping · display · quality · clip · file-begin/chunk/end/abort · bye
 //   host → viewer  challenge · waiting · denied · accepted · control · display · displays · clip
-//                  warnings · stats · file-ready/done/error · error · bye
+//                  warnings · stats · pong · file-ready/done/error · error · bye
 // The picture travels separately as a PeerJS media call placed by the host.
 
 (function () {
@@ -83,6 +83,21 @@
     return [...heldButtons].filter((b) => Object.prototype.hasOwnProperty.call(BUTTON_BITS, b) && (buttons & BUTTON_BITS[b]) === 0);
   }
 
+  // Clicks in a row are counted where the person clicks, with that computer's clock.
+  // Counted on the other computer by arrival time, two separate clicks held up together
+  // by a slow line would land as a double-click there.
+  const CLICK = Object.freeze({ ms: 500, px: 5, max: 9 });
+
+  // last: the previous press { b, at, x, y, n } or null; press: { b, at, x, y } with
+  // `at` in milliseconds and x, y in window pixels. Returns this press's click count.
+  function clickCount(last, press) {
+    if (!last || !press || last.b !== press.b) return 1;
+    const gap = press.at - last.at;
+    if (!(gap >= 0 && gap <= CLICK.ms)) return 1;
+    if (Math.abs(press.x - last.x) > CLICK.px || Math.abs(press.y - last.y) > CLICK.px) return 1;
+    return Math.min(CLICK.max, (Number(last.n) || 1) + 1);
+  }
+
   function formatId(id) {
     return String(id || "")
       .replace(/\D/g, "")
@@ -154,6 +169,8 @@
     QUALITY,
     DENY_TEXT,
     BUTTON_BITS,
+    CLICK,
+    clickCount,
     formatId,
     staleButtons,
     staleModifiers,

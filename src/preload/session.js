@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld("session", {
   testReport: (report) => ipcRenderer.send("session:test-report", report),
   testKeys: () => ipcRenderer.invoke("session:test-keys"),
   testMouse: (x, y) => ipcRenderer.invoke("session:test-mouse", x, y),
+  testClicks: (x, y) => ipcRenderer.invoke("session:test-clicks", x, y),
   onKey: (callback) => listen("session:key", callback),
   onBlur: (callback) => listen("session:blur", callback),
   onClip: (callback) => listen("session:clip", callback),

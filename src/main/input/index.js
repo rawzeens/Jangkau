@@ -2,7 +2,8 @@
 
 // Remote input reaches the OS through a small long-lived helper process that reads
 // one command per line on stdin:
-//   M x y          move pointer          D b x y / U b x y   button down / up (0 left, 1 middle, 2 right)
+//   M x y          move pointer          D b x y [n] / U b x y [n]   button down / up (0 left, 1 middle, 2 right),
+//                                        n = clicks in a row as counted on the viewer
 //   W dx dy        scroll (see below)    K code down [ext]   key down (1) / up (0)
 //   R              release every key and button the helper pressed
 // A move may carry `bs`, the buttons the viewer really holds (1 left, 2 right, 4 middle):
@@ -181,7 +182,8 @@ class InputInjector {
         if (!p) break;
         if (msg.a === "down") this.buttons.add(button);
         else this.buttons.delete(button);
-        this.write(`${msg.a === "down" ? "D" : "U"} ${button} ${p.x} ${p.y}`);
+        const clicks = Number.isInteger(msg.n) && msg.n >= 1 && msg.n <= 9 ? ` ${msg.n}` : "";
+        this.write(`${msg.a === "down" ? "D" : "U"} ${button} ${p.x} ${p.y}${clicks}`);
         break;
       }
       case "wheel": {

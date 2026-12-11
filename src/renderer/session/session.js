@@ -56,6 +56,19 @@ const held = new Map();
 // pointer was last, so a release can be sent from here when the real one is lost.
 const heldButtons = new Set();
 let lastPoint = { x: 0.5, y: 0.5 };
+// The previous press, for counting clicks in a row here (see P.clickCount).
+let lastPress = null;
+// The control check: a ping every second over the input channel, answered by hosts
+// that list "pong" in their features. No answer for STALL_MS means input is stuck.
+const STALL_MS = 2500;
+let hostFeatures = [];
+let pingTimer = null;
+let pingSeq = 0;
+const pings = new Map();
+let lastPong = 0;
+let inputMs = null;
+let stalled = false;
+let filesSending = 0;
 const waiters = new Map();
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -418,9 +431,35 @@ function setCapture(on) {
   if (host) renderHeader();
 }
 
+// Bytes waiting to leave on the input channel before pointer moves are held back.
+const MOVE_BACKLOG = 4096;
+
+function backedUp() {
+  if (!conn) return false;
+  const bytes = conn.dataChannel ? conn.dataChannel.bufferedAmount : 0;
+  return stalled || conn.bufferSize > 0 || (!filesSending && bytes > MOVE_BACKLOG);
+}
+
+// Pointer moves only matter while they are fresh. While the channel is backed up or the
+// other computer is not answering, keep just the newest position and send it once the
+// line is clear, instead of queueing moves that would all replay late, in a burst.
 function flushMove() {
   moveTimer = null;
-  if (pendingMove) send({ t: "in", a: "move", ...pendingMove });
+  if (!pendingMove) return;
+  if (backedUp()) {
+    moveTimer = setTimeout(flushMove, 30);
+    return;
+  }
+  send({ t: "in", a: "move", ...pendingMove });
+  pendingMove = null;
+}
+
+// Before a press or release, which carries its own position: send the waiting move if
+// the line is clear, otherwise drop it, so no older position can follow the press.
+function settleMove() {
+  clearTimeout(moveTimer);
+  moveTimer = null;
+  if (pendingMove && !backedUp()) send({ t: "in", a: "move", ...pendingMove });
   pendingMove = null;
 }
 
@@ -430,7 +469,7 @@ function flushMove() {
 function releaseStaleButtons(buttons, p) {
   const stale = P.staleButtons(heldButtons, buttons);
   if (!stale.length) return;
-  flushMove();
+  settleMove();
   for (const b of stale) {
     heldButtons.delete(b);
     send({ t: "in", a: "up", b, ...(p || lastPoint) });
@@ -439,7 +478,7 @@ function releaseStaleButtons(buttons, p) {
 
 function releaseButtons() {
   if (!heldButtons.size) return;
-  flushMove();
+  settleMove();
   for (const b of heldButtons) send({ t: "in", a: "up", b, ...lastPoint });
   heldButtons.clear();
 }
@@ -462,23 +501,28 @@ els.video.addEventListener("pointerdown", (event) => {
   event.preventDefault();
   els.video.setPointerCapture(event.pointerId);
   setCapture(true);
-  flushMove();
+  settleMove();
   releaseStaleModifiers(modsOf(event));
   releaseStaleButtons(event.buttons | P.BUTTON_BITS[event.button], p);
   lastPoint = p;
   heldButtons.add(event.button);
-  send({ t: "in", a: "down", b: event.button, ...p });
+  // Clicks in a row are counted here, with this computer's clock: a slow line can bunch
+  // separate clicks together on the way, and they must not land as a double-click.
+  const press = { b: event.button, at: event.timeStamp, x: event.clientX, y: event.clientY };
+  lastPress = { ...press, n: P.clickCount(lastPress, press) };
+  send({ t: "in", a: "down", b: event.button, n: lastPress.n, ...p });
 });
 
 els.video.addEventListener("pointerup", (event) => {
   if (!canControl() || event.button > 2) return;
   const p = point(event, true);
   if (!p) return;
-  flushMove();
+  settleMove();
   releaseStaleModifiers(modsOf(event));
   lastPoint = p;
   heldButtons.delete(event.button);
-  send({ t: "in", a: "up", b: event.button, ...p });
+  const n = lastPress && lastPress.b === event.button ? lastPress.n : 1;
+  send({ t: "in", a: "up", b: event.button, n, ...p });
   releaseStaleButtons(event.buttons, p);
 });
 

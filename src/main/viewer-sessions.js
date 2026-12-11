@@ -215,6 +215,25 @@ class ViewerSessions {
     return true;
   }
 
+  // Test only: two quick clicks (a double-click), a pause, then one more click. Counted
+  // in the viewer, they must reach the other computer as 1, 2, then 1 again.
+  async testClicks(webContents, x, y) {
+    if (!this.test || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+    const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const click = async () => {
+      webContents.sendInputEvent({ type: "mouseDown", x, y, button: "left", clickCount: 1 });
+      await pause(40);
+      webContents.sendInputEvent({ type: "mouseUp", x, y, button: "left", clickCount: 1 });
+    };
+    await click();
+    await pause(150);
+    await click();
+    await pause(700);
+    await click();
+    await pause(100);
+    return true;
+  }
+
   startClipboardWatch(state) {
     clearInterval(state.clipTimer);
     state.lastClip = null;
@@ -272,6 +291,7 @@ class ViewerSessions {
     );
     ipcMain.handle("session:test-keys", guard((event) => this.testKeys(event.sender)));
     ipcMain.handle("session:test-mouse", guard((event, x, y) => this.testMouse(event.sender, Number(x), Number(y))));
+    ipcMain.handle("session:test-clicks", guard((event, x, y) => this.testClicks(event.sender, Number(x), Number(y))));
     ipcMain.on(
       "session:test-report",
       guard((event, report) => {

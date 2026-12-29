@@ -13,6 +13,21 @@ const windows = require("./windows");
 const MAX_CLIP_CHARS = 1024 * 1024;
 const HEX = /^[0-9a-f]+$/;
 
+// One log line for a session that failed or ended. The report comes from the session
+// window, so every part is cut down to plain, short text. It carries no network address.
+function describeEnd(report) {
+  const r = report && typeof report === "object" ? report : {};
+  const text = (value, max) => (typeof value === "string" ? value.replace(/[^\x20-\x7e›]/g, " ").slice(0, max) : "");
+  const types = (list) => (Array.isArray(list) ? list.slice(0, 4).map((t) => text(t, 8)).join("+") : "") || "none";
+  const yes = (value) => (value === true ? "yes" : "no");
+  const reason = text(r.reason, 60);
+  return (
+    `${text(r.title, 60) || "unknown"}${reason ? ` (${reason})` : ""}: ${text(r.text, 120)} ` +
+    `[server=${yes(r.online)} answered=${yes(r.answered)} linked=${yes(r.linked)} ice=${text(r.ice, 16) || "none"} ` +
+    `local=${types(r.local)} remote=${types(r.remote)} relay-set=${yes(r.relay)}]`
+  );
+}
+
 class ViewerSessions {
   constructor({ store, test, peerOptions, onChange, onTestReport }) {
     this.store = store;
@@ -68,6 +83,8 @@ class ViewerSessions {
       password: typeof password === "string" && password.length ? password : null,
       capture: false,
       connected: false,
+      // When the running attempt started; null once it has connected or failed.
+      attemptAt: null,
       clipTimer: null,
       lastClip: null
     };
@@ -102,6 +119,7 @@ class ViewerSessions {
     win.on("leave-full-screen", () => win.webContents.send("session:fullscreen-changed", false));
     win.on("closed", () => {
       clearInterval(state.clipTimer);
+      if (state.attemptAt) log.info(`viewer attempt to ${targetId} cancelled after ${this.seconds(state)} s`);
       state.password = null;
       this.sessions.delete(state.contentsId);
       this.onChange();
@@ -110,9 +128,16 @@ class ViewerSessions {
     return { ok: true };
   }
 
+  seconds(state) {
+    return ((Date.now() - state.attemptAt) / 1000).toFixed(1);
+  }
+
+  // Asked for once each time the session window loads, so also on Try Again.
   info(webContents) {
     const state = this.get(webContents);
     if (!state) return null;
+    state.attemptAt = Date.now();
+    log.info(`viewer connecting to ${state.targetId}`);
     const c = this.store.get();
     return {
       targetId: state.targetId,
@@ -150,6 +175,7 @@ class ViewerSessions {
     const state = this.get(webContents);
     if (!state) return;
     state.connected = true;
+    state.attemptAt = null;
     const name = String((host && host.name) || "").replace(/[\u0000-\u001f\u007f‪-‮⁦-⁩]/g, "").slice(0, 48);
     if (!this.test) this.store.addRecent({ id: state.targetId, name });
     state.win.setTitle(`${name || "Remote computer"} · ${config.formatId(state.targetId)} · Jangkau`);
@@ -158,9 +184,12 @@ class ViewerSessions {
     this.onChange();
   }
 
-  disconnected(webContents) {
+  disconnected(webContents, report) {
     const state = this.get(webContents);
     if (!state) return;
+    if (state.attemptAt) log.warn(`viewer could not connect to ${state.targetId} after ${this.seconds(state)} s: ${describeEnd(report)}`);
+    else if (state.connected) log.info(`viewer session with ${state.targetId} ended: ${describeEnd(report)}`);
+    state.attemptAt = null;
     state.connected = false;
     state.capture = false;
     if (!webContents.isDestroyed()) webContents.setIgnoreMenuShortcuts(false);
@@ -275,7 +304,7 @@ class ViewerSessions {
     ipcMain.handle("session:info", guard((event) => this.info(event.sender)));
     ipcMain.handle("session:auth-proof", guard((event, challenge, viewerPeer) => this.proof(event.sender, challenge, viewerPeer)));
     ipcMain.on("session:connected", guard((event, host) => this.connected(event.sender, host)));
-    ipcMain.on("session:disconnected", guard((event) => this.disconnected(event.sender)));
+    ipcMain.on("session:disconnected", guard((event, report) => this.disconnected(event.sender, report)));
     ipcMain.on("session:capture", guard((event, on) => this.setCapture(event.sender, on)));
     ipcMain.on("session:clip-in", guard((event, text) => this.clipIn(event.sender, text)));
     ipcMain.handle("session:fullscreen", guard((event) => this.toggleFullScreen(event.sender)));

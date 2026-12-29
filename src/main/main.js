@@ -78,6 +78,8 @@ function peerOptions() {
     .filter((url) => /^(turns?|stun):/i.test(url));
   if (turnUrls.length) iceServers.push({ urls: turnUrls, username: c.turn.username, credential: c.turn.credential });
   const options = { debug: 1, config: { iceServers } };
+  // Test only: relay addresses alone, with no relay set up, so no link can be made.
+  if (TEST && process.env.JANGKAU_TEST_NO_LINK) options.config.iceTransportPolicy = "relay";
   if (c.signaling.mode === "custom" && c.signaling.host) {
     Object.assign(options, {
       host: c.signaling.host,

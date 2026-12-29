@@ -25,6 +25,37 @@
     "bad-request": "The other computer refused the request."
   });
 
+  // The kinds of network address (host, srflx, prflx, relay) offered in a session
+  // description. Only the kinds: the addresses themselves stay out of the log.
+  function candidateTypes(sdp) {
+    const found = String(sdp || "").matchAll(/^a=candidate:.* typ (host|srflx|prflx|relay)\b/gm);
+    return [...new Set([...found].map((m) => m[1]))].sort();
+  }
+
+  // Why the other computer was not reached, from how far the attempt got:
+  //   online    this computer is on the connection server
+  //   answered  the other computer answered through that server, so it is there
+  //   linked    the direct (or relayed) link between the two came up
+  //   relay     a TURN relay is set up here
+  function connectionProblem({ online, answered, linked, relay }) {
+    if (linked) {
+      return { stage: "no-reply", title: "No answer", text: "The other computer was reached, but Jangkau there did not reply. Quit and reopen it there, then try again." };
+    }
+    if (answered) {
+      return {
+        stage: "no-link",
+        title: "No direct connection",
+        text: relay
+          ? "The other computer was found, but no link to it could be made, not even through the TURN relay. Check the relay in Settings › Connection server, and turn off any VPN on both computers."
+          : "The other computer was found, but no direct link to it could be made. A VPN such as Cloudflare WARP or a strict network on either side can cause this. Turn off any VPN on both computers and try again, or add a TURN relay in Settings › Connection server."
+      };
+    }
+    if (online) {
+      return { stage: "no-answer", title: "No answer", text: "The other computer did not answer. Check the ID, and that Jangkau is running there and online." };
+    }
+    return { stage: "no-server", title: "Connection problem", text: "Cannot reach the connection server. Check the internet connection." };
+  }
+
   const WARNING_TEXT = Object.freeze({
     "screen-permission": "The remote Mac has not allowed Screen Recording for Jangkau, so you may only see its wallpaper.",
     "input-permission": "The remote Mac has not allowed Accessibility for Jangkau, so mouse and keyboard do not work.",
@@ -170,7 +201,9 @@
     DENY_TEXT,
     BUTTON_BITS,
     CLICK,
+    candidateTypes,
     clickCount,
+    connectionProblem,
     formatId,
     staleButtons,
     staleModifiers,

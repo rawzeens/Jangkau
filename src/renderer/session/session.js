@@ -38,6 +38,10 @@ let info = null;
 let peer = null;
 let conn = null;
 let call = null;
+// How far the attempt got, for the error text and the log (see P.connectionProblem).
+let online = false;
+let linked = false;
+let link = null;
 let host = null;
 let control = false;
 let ended = false;
@@ -114,9 +118,31 @@ function setDot(state) {
   els.dot.className = `dot ${state}`;
 }
 
-function fail(title, text) {
+// The state of the link right now, without any network address.
+function linkState() {
+  const servers = (info && info.peer && info.peer.config && info.peer.config.iceServers) || [];
+  const remote = link && link.remoteDescription;
+  return {
+    online,
+    answered: Boolean(remote),
+    linked,
+    relay: servers.some((s) => [].concat(s.urls).some((url) => /^turns?:/i.test(url))),
+    ice: link ? link.iceConnectionState : "none",
+    local: P.candidateTypes(link && link.localDescription && link.localDescription.sdp),
+    remote: P.candidateTypes(remote && remote.sdp)
+  };
+}
+
+// The other computer was not reached: say which step did not work.
+function failToConnect(reason) {
+  const problem = P.connectionProblem(linkState());
+  fail(problem.title, problem.text, `${problem.stage}, ${reason}`);
+}
+
+function fail(title, text, reason = "") {
   if (ended) return;
   ended = true;
+  const report = { title, text, reason, ...linkState() };
   clearTimeout(answerTimer);
   setCapture(false);
   releaseHeld();
@@ -124,7 +150,7 @@ function fail(title, text) {
   stopPing();
   setDot("offline");
   if (!host) els.hostName.textContent = "Not connected";
-  api.disconnected();
+  api.disconnected(report);
   try {
     if (call) call.close();
   } catch {}
@@ -142,7 +168,7 @@ function fail(title, text) {
 
 function waitForAnswer(ms, text) {
   clearTimeout(answerTimer);
-  answerTimer = setTimeout(() => fail("No answer", text), ms);
+  answerTimer = setTimeout(() => (text ? fail("No answer", text) : failToConnect("timeout")), ms);
 }
 
 function renderHeader() {
@@ -187,16 +213,19 @@ async function main() {
   document.title = `${info.formattedTarget} · Jangkau`;
   renderHeader();
   overlay("Connecting", `Reaching ${info.formattedTarget}`, "Looking for the other computer.", [["Cancel", () => api.close()]]);
-  waitForAnswer(30000, "The other computer did not answer. Check the ID, and that Jangkau is running there and online.");
+  waitForAnswer(30000);
 
   peer = new Peer(undefined, info.peer);
-  peer.on("open", openConnection);
+  peer.on("open", () => {
+    online = true;
+    openConnection();
+  });
   peer.on("call", onCall);
   peer.on("error", (error) => {
     const type = error && error.type;
-    if (type === "peer-unavailable") return fail("ID not reachable", `No computer with ID ${info.formattedTarget} is online right now.`);
+    if (type === "peer-unavailable") return fail("ID not reachable", `No computer with ID ${info.formattedTarget} is online right now.`, type);
     if (["network", "socket-error", "socket-closed", "server-error"].includes(type) && host) return;
-    fail("Connection problem", type === "network" || type === "socket-error" ? "Cannot reach the connection server. Check the internet connection." : `Connection error: ${type || error.message}`);
+    fail("Connection problem", type === "network" || type === "socket-error" ? "Cannot reach the connection server. Check the internet connection." : `Connection error: ${type || error.message}`, type || "");
   });
   peer.on("disconnected", () => {
     if (ended) return;
@@ -216,7 +245,13 @@ function openConnection() {
     serialization: "binary",
     metadata: { app: P.APP, v: P.VERSION }
   });
+  // Kept here because PeerJS drops its own reference when the link fails.
+  link = conn.peerConnection || null;
+  conn.on("iceStateChanged", (state) => {
+    if (state === "connected" || state === "completed") linked = true;
+  });
   conn.on("open", () => {
+    linked = true;
     send({
       t: "hello",
       v: P.VERSION,
@@ -231,7 +266,9 @@ function openConnection() {
   });
   conn.on("close", () => fail("Session ended", host ? "The connection to the other computer closed." : "The other computer closed the connection."));
   conn.on("error", (error) => {
-    if (!host) fail("Connection problem", `Could not open a connection: ${error.type || error.message}`);
+    if (host) return;
+    if (error.type === "negotiation-failed") return failToConnect(error.type);
+    fail("Connection problem", `Could not open a connection: ${error.type || error.message}`, error.type || "");
   });
 }
 

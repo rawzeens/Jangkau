@@ -118,7 +118,7 @@ function appState() {
     update: updateInfo,
     hostSession: host.publicState(),
     consentOpen: Boolean(host.consent),
-    canLaunchAtLogin: app.isPackaged
+    canLaunchAtLogin: app.isPackaged && process.platform !== "linux"
   };
 }
 
@@ -178,9 +178,9 @@ function createMainWindow(show) {
     event.preventDefault();
     mainWindow.hide();
     updateDock();
-    if (process.platform === "win32" && !store.get().trayHintShown && Notification.isSupported()) {
+    if (process.platform !== "darwin" && !store.get().trayHintShown && Notification.isSupported()) {
       store.update({ trayHintShown: true });
-      new Notification({ title: "Jangkau is still running", body: "It stays in the tray so this computer can be reached. Quit it from the tray icon." }).show();
+      new Notification({ title: "Jangkau is still running", body: "It stays in the tray so this computer can be reached. Quit it from the tray icon, or open Jangkau again to get this window back." }).show();
     }
   });
   mainWindow.on("closed", () => {
@@ -316,7 +316,7 @@ function validateSettings(patch) {
 }
 
 function applyLoginItem(openAtLogin) {
-  if (!app.isPackaged) return;
+  if (!app.isPackaged || process.platform === "linux") return;
   app.setLoginItemSettings({ openAtLogin, args: process.platform === "win32" ? ["--hidden"] : [] });
 }
 

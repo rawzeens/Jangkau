@@ -48,4 +48,21 @@ nsis:
   deleteAppDataOnUninstall: false
   artifactName: Jangkau-Setup.${ext}
 
+# deb for Debian, Ubuntu and Mint; tar.gz for the rest, unpacked by install.sh.
+linux:
+  category: Network
+  icon: build/icon.png
+  synopsis: Open-source remote desktop
+  syncDesktopName: true
+  maintainer: Jangkau contributors <rawzeens@users.noreply.github.com>
+  target:
+    - target: deb
+      arch: [x64]
+    - target: tar.gz
+      arch: [x64]
+  artifactName: Jangkau-linux-${arch}.${ext}
+  extraResources:
+    - from: build/icon.png
+      to: icon.png
+
 publish: null

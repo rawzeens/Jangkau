@@ -16,3 +16,32 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run dist:linux
+      - name: Install the packages with install.sh
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb
+          JANGKAU_FILES="$PWD/dist" JANGKAU_NO_START=1 bash scripts/install.sh
+          JANGKAU_FILES="$PWD/dist" JANGKAU_NO_START=1 JANGKAU_TARBALL=1 bash scripts/install.sh
+      - name: Start the installed app
+        run: |
+          timeout 15 xvfb-run -a jangkau > start.log 2>&1 || true
+          cat start.log
+          grep -q "starting on linux" start.log
+          grep -q "signaling online" start.log
+      - name: End-to-end tests
+        run: |
+          # The development Electron has no AppArmor profile, unlike the installed app.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          xvfb-run -a npm run test:e2e

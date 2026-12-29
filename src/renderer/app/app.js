@@ -209,7 +209,7 @@ function fillSettings(force) {
   $("#deviceName").placeholder = state.deviceName;
   $("#openAtLogin").checked = state.openAtLogin;
   $("#openAtLogin").disabled = !state.canLaunchAtLogin;
-  $("#loginNote").textContent = state.canLaunchAtLogin ? "" : "Only in the installed app";
+  $("#loginNote").textContent = state.canLaunchAtLogin ? "" : state.platform === "linux" ? "Not available on Linux yet" : "Only in the installed app";
   $("#shareClipboard").checked = state.shareClipboard;
   $("#downloadsDir").textContent = state.downloadsDir;
   document.querySelectorAll('input[name="sigMode"]').forEach((radio) => {

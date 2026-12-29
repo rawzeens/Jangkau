@@ -1,10 +1,12 @@
 # Jangkau
 
-Open-source remote desktop for macOS and Windows. Install it on two computers, type the other computer's 9-digit ID, and you see its screen and can use its mouse and keyboard. Sessions have no time limit, and there is no account to create.
+Open-source remote desktop for macOS, Windows and Linux. Install it on two computers, type the other computer's 9-digit ID, and you see its screen and can use its mouse and keyboard. Sessions have no time limit, and there is no account to create.
 
 *Jangkau* is Malay for "reach".
 
 ## Install
+
+Copy the line for your system, paste it and press Enter. Jangkau opens when it is done. To update, run the same line again.
 
 **macOS** (Apple silicon and Intel), in Terminal:
 
@@ -20,15 +22,36 @@ Every step, including the two macOS permissions, is in the [Mac install guide](d
 irm https://github.com/rawzeens/Jangkau/releases/latest/download/install.ps1 | iex
 ```
 
-Both scripts download the newest release from this repository, install it and start it. You can also download the files yourself from [Releases](https://github.com/rawzeens/Jangkau/releases/latest):
+**Linux** (64-bit Intel or AMD), in a terminal:
+
+```sh
+curl -fsSL https://github.com/rawzeens/Jangkau/releases/latest/download/install.sh | bash
+```
+
+On Debian, Ubuntu and Mint this installs a package and asks for your password. On other distributions it installs for your user only. Linux support is new: see [what works on Linux](#linux).
+
+The scripts download the newest release from this repository, install it and start it. You can also download the files yourself from [Releases](https://github.com/rawzeens/Jangkau/releases/latest):
 
 | File | For |
 |---|---|
 | `Jangkau-mac-arm64.dmg` | Macs with Apple silicon (M1 and later) |
 | `Jangkau-mac-x64.dmg` | Macs with an Intel processor |
 | `Jangkau-Setup.exe` | Windows 10 and 11, 64-bit; installs for the current user, no admin rights |
+| `Jangkau-linux-amd64.deb` | Debian, Ubuntu and Mint, 64-bit |
+| `Jangkau-linux-x64.tar.gz` | Other Linux distributions, 64-bit |
 
 The app checks this repository for new releases and shows a download link when one is out.
+
+### Linux
+
+| | On Linux |
+|---|---|
+| See and control other computers, send files | Yes |
+| Let others see this computer | Yes on Xorg. On Wayland the system asks which screen to share, and unattended access may not work |
+| Let others use this computer's mouse and keyboard | Not yet |
+| Open at login | Not yet |
+
+Some desktops, GNOME for example, show no tray icons. Open Jangkau again from the applications menu to get its window back.
 
 ### Unsigned builds
 
@@ -36,6 +59,43 @@ The releases are not signed with an Apple Developer ID or a Windows code-signing
 
 - **macOS:** a DMG downloaded in a browser is blocked the first time it opens. Go to System Settings → Privacy & Security and click *Open Anyway*. The install script avoids this by removing the download flag. Because the signature changes with every build, macOS stops honouring Screen Recording and Accessibility after an update, even if the switches still look on. The install script clears them; after a DMG update, see [Updating](docs/install-mac.md#updating).
 - **Windows:** a downloaded `Jangkau-Setup.exe` shows "Windows protected your PC". Click *More info* → *Run anyway*. The PowerShell installer does not trigger this.
+
+## Uninstall
+
+Quit Jangkau first, from its icon in the menu bar or tray. The second step on each system deletes your settings, Jangkau ID, unattended password and logs; skip it to keep them for later. Received files stay in `Downloads/Jangkau`.
+
+**macOS**
+
+1. Drag **Jangkau** from Applications to the Trash.
+2. In Terminal:
+   ```sh
+   rm -rf ~/Library/Application\ Support/Jangkau
+   tccutil reset ScreenCapture io.github.rawzeens.jangkau
+   tccutil reset Accessibility io.github.rawzeens.jangkau
+   ```
+
+**Windows**
+
+1. Settings → Apps → Installed apps (*Apps & features* on Windows 10) → **Jangkau** → **Uninstall**.
+2. In PowerShell:
+   ```powershell
+   Remove-Item -Recurse -Force "$env:APPDATA\Jangkau"
+   ```
+
+**Linux**
+
+1. On Debian, Ubuntu and Mint:
+   ```sh
+   sudo apt remove jangkau
+   ```
+   On other distributions:
+   ```sh
+   rm -rf ~/.local/opt/jangkau ~/.local/bin/jangkau ~/.local/share/applications/jangkau.desktop
+   ```
+2. In a terminal:
+   ```sh
+   rm -rf ~/.config/Jangkau
+   ```
 
 ## First start on a Mac
 
@@ -103,7 +163,7 @@ Put it behind HTTPS (for example with Caddy or nginx), then on every computer go
 - On a Mac, Jangkau runs after someone signs in, so the login window cannot be reached.
 - Keys are sent as physical keys. For symbols to come out right, both computers should use the same keyboard layout.
 - One incoming session at a time.
-- No sound, no chat and no file download from the remote computer yet. No Linux build yet.
+- No sound, no chat and no file download from the remote computer yet.
 
 ## Building from source
 
@@ -123,9 +183,10 @@ npm start
 | `npm run test:e2e` | Starts a local PeerJS server and runs the app against itself with fake screen capture and fake input: accept, unattended password, wrong password, view only, decline |
 | `npm run dist:mac` | Builds `dist/Jangkau-mac-arm64.dmg` and `dist/Jangkau-mac-x64.dmg` (run on macOS) |
 | `npm run dist:win` | Builds `dist/Jangkau-Setup.exe` |
+| `npm run dist:linux` | Builds `dist/Jangkau-linux-amd64.deb` and `dist/Jangkau-linux-x64.tar.gz` |
 | `npm run icons` | Renders the app and tray icons from `scripts/render-icons.js` |
 
-Pushing a tag such as `v0.1.1` runs `.github/workflows/release.yml`, which builds both platforms and attaches the files and install scripts to a GitHub release.
+Pushing a tag such as `v0.1.1` runs `.github/workflows/release.yml`, which builds all three platforms and attaches the files and install scripts to a GitHub release.
 
 ## Roadmap
 
@@ -133,7 +194,7 @@ Pushing a tag such as `v0.1.1` runs `.github/workflows/release.yml`, which build
 - Sound from the remote computer
 - Copying files from the remote computer
 - Showing a fingerprint for both sides to compare
-- Linux build
+- Mouse and keyboard control of Linux computers
 - Signed and notarized releases
 
 ## Licence

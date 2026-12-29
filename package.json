@@ -2,8 +2,9 @@
   "name": "jangkau",
   "productName": "Jangkau",
   "version": "0.1.8",
-  "description": "Open-source remote desktop for macOS and Windows. Share your screen or take control of another computer by its ID.",
+  "description": "Open-source remote desktop for macOS, Windows and Linux. Share your screen or take control of another computer by its ID.",
   "main": "src/main/main.js",
+  "desktopName": "jangkau.desktop",
   "license": "MIT",
   "author": "Jangkau contributors",
   "homepage": "https://github.com/rawzeens/Jangkau",
@@ -19,6 +20,7 @@
     "test:e2e": "node test/e2e/run.js",
     "dist:mac": "npm run build:helper && electron-builder --mac",
     "dist:win": "electron-builder --win",
+    "dist:linux": "electron-builder --linux",
     "dist": "npm run build:helper && electron-builder --mac --win"
   },
   "dependencies": {

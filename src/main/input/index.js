@@ -59,8 +59,10 @@ class InputInjector {
   start() {
     if (this.fakeLogFile || this.proc) return;
     if (!this.supported()) {
-      this.lastError = `input helper missing at ${this.helperPath}`;
-      log.error(this.lastError);
+      // Tried again with every command: say it once, not for every mouse move.
+      const error = `input helper missing at ${this.helperPath}`;
+      if (this.lastError !== error) log.error(error);
+      this.lastError = error;
       return;
     }
     const proc = this.platform === "win32"

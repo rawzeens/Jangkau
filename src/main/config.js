@@ -14,6 +14,7 @@ const DEFAULTS = Object.freeze({
   deviceName: "",
   openAtLogin: false,
   shareClipboard: true,
+  pet: false,
   cmdAsCtrl: true,
   quality: "balanced",
   downloadsDir: "",

@@ -17,7 +17,7 @@ jobs:
       - run: npm ci
       - run: npm test
 
-  linux:
+  linux-packages:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -28,20 +28,37 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run dist:linux
-      - name: Install the packages with install.sh
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb
+      # Started by full path: both copies answer to "jangkau".
+      - name: Install and start the deb
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb
           JANGKAU_FILES="$PWD/dist" JANGKAU_NO_START=1 bash scripts/install.sh
+          timeout 15 xvfb-run -a /usr/bin/jangkau > deb.log 2>&1 || true
+          cat deb.log
+          grep -q "starting on linux" deb.log
+          grep -q "signaling online" deb.log
+      - name: Install and start the tar.gz
+        run: |
           JANGKAU_FILES="$PWD/dist" JANGKAU_NO_START=1 JANGKAU_TARBALL=1 bash scripts/install.sh
-      - name: Start the installed app
-        run: |
-          timeout 15 xvfb-run -a jangkau > start.log 2>&1 || true
-          cat start.log
-          grep -q "starting on linux" start.log
-          grep -q "signaling online" start.log
-      - name: End-to-end tests
-        run: |
-          # The development Electron has no AppArmor profile, unlike the installed app.
+          # Ubuntu wants an AppArmor profile, which only the deb brings. The tar.gz is for
+          # distributions without that rule, so lift it here.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          xvfb-run -a npm run test:e2e
+          timeout 15 xvfb-run -a "$HOME/.local/bin/jangkau" > tar.log 2>&1 || true
+          cat tar.log
+          grep -q "starting on linux" tar.log
+          grep -q "signaling online" tar.log
+
+  linux-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb
+      # The development Electron has no AppArmor profile either.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: xvfb-run -a npm run test:e2e

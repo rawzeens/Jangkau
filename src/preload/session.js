@@ -10,7 +10,7 @@ contextBridge.exposeInMainWorld("session", {
   info: () => ipcRenderer.invoke("session:info"),
   authProof: (challenge, viewerPeer) => ipcRenderer.invoke("session:auth-proof", challenge, viewerPeer),
   connected: (host) => ipcRenderer.send("session:connected", host),
-  disconnected: () => ipcRenderer.send("session:disconnected"),
+  disconnected: (report) => ipcRenderer.send("session:disconnected", report),
   setCapture: (on) => ipcRenderer.send("session:capture", on),
   clipIn: (text) => ipcRenderer.send("session:clip-in", text),
   fullscreen: () => ipcRenderer.invoke("session:fullscreen"),

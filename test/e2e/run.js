@@ -179,6 +179,26 @@ const SCENARIOS = {
       assert.deepEqual(run.received, [], "no file was written");
     }
   },
+  // The other computer answers through the server, but no link between the two comes up.
+  "no-link": {
+    env: { JANGKAU_AUTO_ACCEPT: "control", JANGKAU_TEST_NO_LINK: "1" },
+    check(run) {
+      const r = run.result;
+      assert.ok(r && r.ok === false, "reported as failed");
+      assert.equal(r.failed, "No direct connection");
+      assert.match(r.text, /VPN/);
+      assert.match(run.output, /WARN viewer could not connect to 123456789 after [\d.]+ s: No direct connection \(no-link, .*answered=yes linked=no/);
+    }
+  },
+  offline: {
+    env: { JANGKAU_AUTO_CONNECT: "987654321" },
+    check(run) {
+      const r = run.result;
+      assert.ok(r && r.ok === false, "reported as failed");
+      assert.equal(r.failed, "ID not reachable");
+      assert.match(run.output, /WARN viewer could not connect to 987654321 .*\(peer-unavailable\).*server=yes answered=no linked=no/);
+    }
+  },
   declined: {
     env: { JANGKAU_AUTO_ACCEPT: "deny" },
     check(run) {

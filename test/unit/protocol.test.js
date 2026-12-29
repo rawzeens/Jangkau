@@ -119,3 +119,30 @@ test("clickCount counts presses in a row by this computer's clock and position",
   assert.strictEqual(P.clickCount(first, { b: 0, at: 900, x: 100, y: 100 }), 1, "clock went back");
   assert.strictEqual(P.clickCount({ ...first, n: P.CLICK.max }, { b: 0, at: 1100, x: 100, y: 100 }), P.CLICK.max, "capped");
 });
+
+test("connectionProblem names the step that did not work", () => {
+  const stage = (state) => P.connectionProblem(state).stage;
+  assert.strictEqual(stage({ online: false, answered: false, linked: false }), "no-server");
+  assert.strictEqual(stage({ online: true, answered: false, linked: false }), "no-answer");
+  assert.strictEqual(stage({ online: true, answered: true, linked: false }), "no-link");
+  assert.strictEqual(stage({ online: true, answered: true, linked: true }), "no-reply");
+});
+
+test("connectionProblem suggests a relay only when none is set up", () => {
+  const state = { online: true, answered: true, linked: false };
+  assert.match(P.connectionProblem({ ...state, relay: false }).text, /VPN.*add a TURN relay/);
+  const withRelay = P.connectionProblem({ ...state, relay: true }).text;
+  assert.match(withRelay, /Check the relay.*VPN/);
+  assert.doesNotMatch(withRelay, /add a TURN relay/);
+});
+
+test("candidateTypes lists the kinds of address and never the address", () => {
+  const sdp = [
+    "v=0",
+    "a=candidate:1 1 udp 2122260223 192.168.1.5 50000 typ host generation 0",
+    "a=candidate:2 1 udp 1686052607 203.0.113.9 50001 typ srflx raddr 192.168.1.5 rport 50000",
+    "a=candidate:3 1 udp 2122260222 192.168.1.6 50002 typ host generation 0"
+  ].join("\r\n");
+  assert.deepStrictEqual(P.candidateTypes(sdp), ["host", "srflx"]);
+  assert.deepStrictEqual(P.candidateTypes(undefined), []);
+});

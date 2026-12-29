@@ -211,6 +211,7 @@ function fillSettings(force) {
   $("#openAtLogin").disabled = !state.canLaunchAtLogin;
   $("#loginNote").textContent = state.canLaunchAtLogin ? "" : "Only in the installed app";
   $("#shareClipboard").checked = state.shareClipboard;
+  $("#pet").checked = state.pet;
   $("#downloadsDir").textContent = state.downloadsDir;
   document.querySelectorAll('input[name="sigMode"]').forEach((radio) => {
     radio.checked = radio.value === state.signaling.mode;
@@ -245,6 +246,7 @@ async function save(patch, errorEl) {
 $("#deviceName").addEventListener("change", () => save({ deviceName: $("#deviceName").value }, $("#settingsError")));
 $("#openAtLogin").addEventListener("change", () => save({ openAtLogin: $("#openAtLogin").checked }, $("#settingsError")));
 $("#shareClipboard").addEventListener("change", () => save({ shareClipboard: $("#shareClipboard").checked }, $("#settingsError")));
+$("#pet").addEventListener("change", () => save({ pet: $("#pet").checked }, $("#settingsError")));
 $("#chooseFolder").addEventListener("click", async () => {
   const folder = await api.chooseFolder();
   if (folder) save({ downloadsDir: folder }, $("#settingsError"));

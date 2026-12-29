@@ -29,11 +29,13 @@ function describeEnd(report) {
 }
 
 class ViewerSessions {
-  constructor({ store, test, peerOptions, onChange, onTestReport }) {
+  constructor({ store, test, peerOptions, onChange, onMood, onTestReport }) {
     this.store = store;
     this.test = test || null;
     this.peerOptions = peerOptions;
     this.onChange = onChange || (() => {});
+    // What the desktop pet makes of it: "looking", "happy", "sad" or "".
+    this.onMood = onMood || (() => {});
     this.onTestReport = onTestReport || (() => {});
     this.sessions = new Map();
   }
@@ -119,7 +121,10 @@ class ViewerSessions {
     win.on("leave-full-screen", () => win.webContents.send("session:fullscreen-changed", false));
     win.on("closed", () => {
       clearInterval(state.clipTimer);
-      if (state.attemptAt) log.info(`viewer attempt to ${targetId} cancelled after ${this.seconds(state)} s`);
+      if (state.attemptAt) {
+        log.info(`viewer attempt to ${targetId} cancelled after ${this.seconds(state)} s`);
+        this.onMood("");
+      }
       state.password = null;
       this.sessions.delete(state.contentsId);
       this.onChange();
@@ -138,6 +143,7 @@ class ViewerSessions {
     if (!state) return null;
     state.attemptAt = Date.now();
     log.info(`viewer connecting to ${state.targetId}`);
+    this.onMood("looking");
     const c = this.store.get();
     return {
       targetId: state.targetId,
@@ -176,6 +182,7 @@ class ViewerSessions {
     if (!state) return;
     state.connected = true;
     state.attemptAt = null;
+    this.onMood("happy");
     const name = String((host && host.name) || "").replace(/[\u0000-\u001f\u007f‪-‮⁦-⁩]/g, "").slice(0, 48);
     if (!this.test) this.store.addRecent({ id: state.targetId, name });
     state.win.setTitle(`${name || "Remote computer"} · ${config.formatId(state.targetId)} · Jangkau`);
@@ -187,8 +194,10 @@ class ViewerSessions {
   disconnected(webContents, report) {
     const state = this.get(webContents);
     if (!state) return;
-    if (state.attemptAt) log.warn(`viewer could not connect to ${state.targetId} after ${this.seconds(state)} s: ${describeEnd(report)}`);
-    else if (state.connected) log.info(`viewer session with ${state.targetId} ended: ${describeEnd(report)}`);
+    if (state.attemptAt) {
+      log.warn(`viewer could not connect to ${state.targetId} after ${this.seconds(state)} s: ${describeEnd(report)}`);
+      this.onMood("sad");
+    } else if (state.connected) log.info(`viewer session with ${state.targetId} ended: ${describeEnd(report)}`);
     state.attemptAt = null;
     state.connected = false;
     state.capture = false;

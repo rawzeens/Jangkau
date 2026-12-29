@@ -29,7 +29,7 @@ function freePort() {
   });
 }
 
-function runApp(port, env, workDir) {
+function runApp(port, env, workDir, settings) {
   const userData = path.join(workDir, "user");
   const downloads = path.join(workDir, "downloads");
   fs.mkdirSync(userData, { recursive: true });
@@ -40,6 +40,7 @@ function runApp(port, env, workDir) {
       deviceName: "E2E test host",
       shareClipboard: false,
       downloadsDir: downloads,
+      ...settings,
       signaling: { mode: "custom", host: "127.0.0.1", port, path: "/jangkau", key: "peerjs", secure: false }
     })
   );
@@ -85,9 +86,11 @@ function expectedFileBytes() {
 const SCENARIOS = {
   consent: {
     env: { JANGKAU_AUTO_ACCEPT: "control" },
+    settings: { pet: true },
     check(run) {
       const r = run.result;
       assert.ok(r && r.ok, "session completed");
+      assert.equal(r.pet.visible, false, "the pet is away while this computer is viewed");
       assert.equal(r.host.via, "consent");
       assert.equal(r.accepted.control, true);
       assert.ok(r.statsBefore.frames >= 10, "video frames decoded");
@@ -192,10 +195,12 @@ const SCENARIOS = {
   },
   offline: {
     env: { JANGKAU_AUTO_CONNECT: "987654321" },
+    settings: { pet: true },
     check(run) {
       const r = run.result;
       assert.ok(r && r.ok === false, "reported as failed");
       assert.equal(r.failed, "ID not reachable");
+      assert.deepEqual(r.pet, { visible: true, mood: "sad" }, "the pet shows that it failed");
       assert.match(run.output, /WARN viewer could not connect to 987654321 .*\(peer-unavailable\).*server=yes answered=no linked=no/);
     }
   },
@@ -205,6 +210,7 @@ const SCENARIOS = {
       const r = run.result;
       assert.ok(r && r.ok === false);
       assert.match(r.text, /declined/);
+      assert.equal(r.pet.visible, false, "no pet unless it is switched on");
       assert.equal(r.host.sessionsStarted, 0);
     }
   }
@@ -223,7 +229,7 @@ async function main() {
     if (!scenario) throw new Error(`unknown scenario ${name}`);
     const workDir = path.join(base, name);
     const started = Date.now();
-    const run = await runApp(port, scenario.env, workDir);
+    const run = await runApp(port, scenario.env, workDir, scenario.settings);
     try {
       scenario.check(run);
       console.log(`ok   ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);

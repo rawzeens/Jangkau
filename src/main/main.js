@@ -32,6 +32,7 @@ const { createTray } = require("./tray");
 const { InputInjector, helperPathFor } = require("./input");
 const { HostSessions } = require("./host-session");
 const { ViewerSessions } = require("./viewer-sessions");
+const { Pet } = require("./pet");
 
 log.init(path.join(app.getPath("userData"), "logs"));
 
@@ -68,7 +69,8 @@ async function shot(win, name) {
 }
 
 const host = new HostSessions({ store, injector, test: TEST, onChange: pushState, shot });
-const viewers = new ViewerSessions({ store, test: TEST, peerOptions, onChange: onViewerChange, onTestReport: finishTest });
+const pet = new Pet({ test: TEST });
+const viewers = new ViewerSessions({ store, test: TEST, peerOptions, onChange: onViewerChange, onMood: (mood) => pet.setMood(mood), onTestReport: finishTest });
 
 function peerOptions() {
   const c = store.get();
@@ -108,6 +110,7 @@ function appState() {
     unattended: Boolean(c.unattended),
     openAtLogin: c.openAtLogin,
     shareClipboard: c.shareClipboard,
+    pet: c.pet,
     signaling: c.signaling,
     turn: c.turn,
     recents: c.recents.map((r) => ({ ...r, formattedId: config.formatId(r.id) })),
@@ -130,6 +133,8 @@ function pushState() {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("app:state", state);
     if (trayHandle) trayHandle.update({ formattedId: state.formattedId, status: state.status, session: state.hostSession });
     host.updateBanner();
+    // Away while someone views this computer: not in their picture, not under their mouse.
+    pet.setVisible(store.get().pet === true && !host.active);
   }, 30);
 }
 
@@ -283,6 +288,7 @@ function validateSettings(patch) {
   const next = {};
   if ("deviceName" in patch) next.deviceName = cleanText(patch.deviceName, 48);
   if ("shareClipboard" in patch) next.shareClipboard = Boolean(patch.shareClipboard);
+  if ("pet" in patch) next.pet = Boolean(patch.pet);
   if ("openAtLogin" in patch) next.openAtLogin = Boolean(patch.openAtLogin);
   if ("downloadsDir" in patch) {
     const dir = String(patch.downloadsDir || "");
@@ -457,8 +463,10 @@ async function finishTest(viewerState, report) {
   }
   if (viewerState) await shot(viewerState.win, "session");
   await shot(host.banner, "banner");
+  await shot(pet.win, "pet");
   const result = {
     ...report,
+    pet: { visible: Boolean(pet.win), mood: pet.mood },
     host: { ...host.stats, activeAtReport: Boolean(host.active), via: host.active && host.active.via, control: host.active && host.active.control }
   };
   if (TEST.report) fs.writeFileSync(TEST.report, JSON.stringify(result, null, 2));
@@ -546,6 +554,7 @@ if (!app.requestSingleInstanceLock()) {
     quitting = true;
     if (host.active) host.requestEnd();
     injector.stop();
+    pet.setVisible(false);
   });
 }
 

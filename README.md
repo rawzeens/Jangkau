@@ -66,6 +66,8 @@ The Jangkau window lists both with an *Allow* button. A Mac that only reaches ot
 - Copied text moves between both computers while control is on. Switch this off in Settings.
 - The status line shows round-trip time, the input delay (how long clicks and keys take to reach the other computer and back), frame rate, resolution, whether the connection is direct or relayed, the video codec (*hw* when the graphics chip encodes it) and, when the picture is held back, whether the network or the other computer's processor is the reason. Hover it for encoder, decoder and bitrate details. If clicks and keys stop getting through while the picture keeps coming, a notice says so.
 
+**Desktop pet:** switch it on in Settings and a small 3D cat follows your cursor. It sits when you stop, sleeps after 30 seconds, and looks around, cheers up or droops as a connection starts, works or fails. Clicks go through it, and it hides while someone views your computer.
+
 **When a connection fails**, the session window says which step did not work. *No direct connection* means the other computer was found but no link could be made: turn off any VPN (Cloudflare WARP, for example) on both computers, or add a TURN relay under Settings → Connection server. Each failed attempt is also written to `jangkau.log`, without network addresses; on a Mac it is in `~/Library/Application Support/Jangkau/logs`.
 
 ## How it works

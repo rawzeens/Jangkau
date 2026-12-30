@@ -4,13 +4,15 @@
 // The unattended password stays in this process: the window only ever sees the
 // one-time proof computed from it.
 
-const { clipboard } = require("electron");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
 const auth = require("./auth");
+const clip = require("./clip");
 const config = require("./config");
 const log = require("./log");
 const windows = require("./windows");
 
-const MAX_CLIP_CHARS = 1024 * 1024;
 const HEX = /^[0-9a-f]+$/;
 
 // One log line for a session that failed or ended. The report comes from the session
@@ -38,6 +40,7 @@ class ViewerSessions {
     this.onMood = onMood || (() => {});
     this.onTestReport = onTestReport || (() => {});
     this.sessions = new Map();
+    this.clipboard = test && test.fakeClipboard ? test.fakeClipboard.viewer : clip.systemClipboard();
   }
 
   count() {
@@ -87,8 +90,14 @@ class ViewerSessions {
       connected: false,
       // When the running attempt started; null once it has connected or failed.
       attemptAt: null,
-      clipTimer: null,
-      lastClip: null
+      // Attempts since this window last connected, shown when Try Again fails too.
+      attempts: 0,
+      clipWatch: null,
+      // Keys are passed on one after another, so a paste can wait for the clipboard.
+      keys: Promise.resolve(),
+      // Copied files named to the page, and those already on the other computer.
+      offered: null,
+      delivered: ""
     };
     this.sessions.set(win.webContents.id, state);
 
@@ -105,14 +114,7 @@ class ViewerSessions {
       if (!state.capture || !state.connected) return;
       if (input.type !== "keyDown" && input.type !== "keyUp") return;
       if (!input.code) return;
-      win.webContents.send("session:key", {
-        code: input.code,
-        down: input.type === "keyDown",
-        repeat: Boolean(input.isAutoRepeat),
-        // Which modifiers this system says are down right now; the page uses it to
-        // let go of a modifier whose key-up was lost.
-        mods: { shift: Boolean(input.shift), ctrl: Boolean(input.control), alt: Boolean(input.alt), meta: Boolean(input.meta) }
-      });
+      this.forwardKey(state, input);
     });
     win.on("blur", () => {
       if (!win.isDestroyed()) win.webContents.send("session:blur");
@@ -120,7 +122,7 @@ class ViewerSessions {
     win.on("enter-full-screen", () => win.webContents.send("session:fullscreen-changed", true));
     win.on("leave-full-screen", () => win.webContents.send("session:fullscreen-changed", false));
     win.on("closed", () => {
-      clearInterval(state.clipTimer);
+      this.stopClipboardWatch(state);
       if (state.attemptAt) {
         log.info(`viewer attempt to ${targetId} cancelled after ${this.seconds(state)} s`);
         this.onMood("");
@@ -142,18 +144,20 @@ class ViewerSessions {
     const state = this.get(webContents);
     if (!state) return null;
     state.attemptAt = Date.now();
+    state.attempts += 1;
     log.info(`viewer connecting to ${state.targetId}`);
     this.onMood("looking");
     const c = this.store.get();
     return {
       targetId: state.targetId,
+      attempt: state.attempts,
       formattedTarget: config.formatId(state.targetId),
       hostPeer: config.peerIdFor(state.targetId),
       hasPassword: Boolean(state.password),
       peer: this.peerOptions(),
       me: { id: c.id, name: config.deviceName(c), platform: process.platform },
       prefs: { quality: c.quality, cmdAsCtrl: c.cmdAsCtrl, shareClipboard: c.shareClipboard },
-      test: this.test ? { script: true } : null
+      test: this.test ? { script: true, retry: Boolean(this.test.retry) && state.attempts === 1, clipboard: Boolean(this.test.clipboard) } : null
     };
   }
 
@@ -182,6 +186,7 @@ class ViewerSessions {
     if (!state) return;
     state.connected = true;
     state.attemptAt = null;
+    state.attempts = 0;
     this.onMood("happy");
     const name = String((host && host.name) || "").replace(/[\u0000-\u001f\u007f‪-‮⁦-⁩]/g, "").slice(0, 48);
     if (!this.test) this.store.addRecent({ id: state.targetId, name });
@@ -202,8 +207,7 @@ class ViewerSessions {
     state.connected = false;
     state.capture = false;
     if (!webContents.isDestroyed()) webContents.setIgnoreMenuShortcuts(false);
-    clearInterval(state.clipTimer);
-    state.clipTimer = null;
+    this.stopClipboardWatch(state);
   }
 
   setCapture(webContents, on) {
@@ -272,27 +276,115 @@ class ViewerSessions {
     return true;
   }
 
-  startClipboardWatch(state) {
-    clearInterval(state.clipTimer);
-    state.lastClip = null;
-    state.clipTimer = setInterval(() => {
-      if (!state.connected || !this.store.get().shareClipboard || state.win.isDestroyed()) return;
-      let text = "";
-      try {
-        text = clipboard.readText();
-      } catch {}
-      if (text === state.lastClip) return;
-      state.lastClip = text;
-      if (text && text.length <= MAX_CLIP_CHARS) state.win.webContents.send("session:clip", text);
-    }, 700);
+  forwardKey(state, input) {
+    const key = {
+      code: input.code,
+      down: input.type === "keyDown",
+      repeat: Boolean(input.isAutoRepeat),
+      // Which modifiers this system says are down right now; the page uses it to
+      // let go of a modifier whose key-up was lost.
+      mods: { shift: Boolean(input.shift), ctrl: Boolean(input.control), alt: Boolean(input.alt), meta: Boolean(input.meta) }
+    };
+    const paste = key.down && !key.repeat && key.code === "KeyV" && (key.mods.ctrl || key.mods.meta) && !key.mods.alt;
+    state.keys = state.keys
+      .then(async () => {
+        // What was copied just before pasting has to get there first.
+        if (paste && state.clipWatch && this.store.get().shareClipboard) {
+          await state.clipWatch.check();
+          await this.offerFiles(state, key);
+        }
+        if (!state.win.isDestroyed()) state.win.webContents.send("session:key", key);
+      })
+      .catch((error) => log.warn("could not pass on a key", error));
   }
 
-  clipIn(webContents, text) {
+  // Copied files are sent only when pasted, never just because they were copied.
+  async offerFiles(state, key) {
+    const content = await this.clipboard.read();
+    if (!content || content.kind !== "files") return;
+    const signature = clip.signature(content);
+    if (signature === state.delivered) return;
+    const files = clip.sendableFiles(content.paths);
+    state.offered = { signature, files };
+    key.files = files.map((file) => ({ name: path.basename(file.path), size: file.size }));
+  }
+
+  // One piece of a copied file, for the page to send. It names no paths itself.
+  async readClipFile(webContents, index, offset, length) {
     const state = this.get(webContents);
-    if (!state || !state.connected || !this.store.get().shareClipboard) return;
-    if (typeof text !== "string" || text.length > MAX_CLIP_CHARS) return;
-    state.lastClip = text;
-    clipboard.writeText(text);
+    const file = state && state.offered && state.offered.files[index];
+    if (!file || !this.store.get().shareClipboard) return null;
+    if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(length) || length <= 0 || length > 1024 * 1024) return null;
+    const handle = await fs.promises.open(file.path, "r");
+    try {
+      const buffer = Buffer.alloc(length);
+      const { bytesRead } = await handle.read(buffer, 0, length, offset);
+      return buffer.subarray(0, bytesRead);
+    } finally {
+      await handle.close();
+    }
+  }
+
+  clipFilesDelivered(webContents) {
+    const state = this.get(webContents);
+    if (state && state.offered) state.delivered = state.offered.signature;
+  }
+
+  // Test only: copy something on either side, look at it, or press Ctrl+V.
+  async testClipboard(webContents, action, side, content) {
+    if (!this.test) return null;
+    if (action === "paste") {
+      for (const type of ["keyDown", "keyUp"]) {
+        webContents.sendInputEvent({ type, keyCode: "v", modifiers: ["control"] });
+        await new Promise((resolve) => setTimeout(resolve, 80));
+      }
+      return true;
+    }
+    const target = this.test.fakeClipboard[side === "host" ? "host" : "viewer"];
+    if (action === "get") {
+      const now = await target.read();
+      if (!now) return null;
+      if (now.kind === "text") return now;
+      if (now.kind === "image") return { kind: "image", bytes: [...now.png] };
+      return { kind: "files", files: now.paths.map((file) => ({ path: file, text: fs.readFileSync(file, "utf8") })) };
+    }
+    if (content.kind === "image") return target.write({ kind: "image", png: Buffer.from(content.bytes) });
+    if (content.kind === "text") return target.write(content);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jangkau-copied-"));
+    const paths = content.files.map(({ name, text }) => {
+      fs.writeFileSync(path.join(dir, name), text);
+      return path.join(dir, name);
+    });
+    return target.write({ kind: "files", paths });
+  }
+
+  startClipboardWatch(state) {
+    this.stopClipboardWatch(state);
+    state.clipWatch = clip.watchClipboard(
+      this.clipboard,
+      (content) => {
+        if (!state.connected || !this.store.get().shareClipboard || state.win.isDestroyed()) return;
+        if (content.kind === "files") return;
+        state.win.webContents.send("session:clip", content.kind === "text" ? content.text : content.png);
+      },
+      { sendCurrent: true, onError: (error) => log.warn("clipboard", error) }
+    );
+  }
+
+  stopClipboardWatch(state) {
+    if (state.clipWatch) state.clipWatch.stop();
+    state.clipWatch = null;
+  }
+
+  // Text or a picture copied on the other computer.
+  clipIn(webContents, data) {
+    const state = this.get(webContents);
+    if (!state || !state.connected || !state.clipWatch || !this.store.get().shareClipboard) return;
+    if (typeof data === "string") {
+      if (data.length <= clip.MAX_TEXT_CHARS) state.clipWatch.write({ kind: "text", text: data });
+    } else if (data instanceof Uint8Array && data.byteLength && data.byteLength <= clip.MAX_IMAGE_BYTES) {
+      state.clipWatch.write({ kind: "image", png: Buffer.from(data) });
+    }
   }
 
   toggleFullScreen(webContents) {
@@ -315,7 +407,9 @@ class ViewerSessions {
     ipcMain.on("session:connected", guard((event, host) => this.connected(event.sender, host)));
     ipcMain.on("session:disconnected", guard((event, report) => this.disconnected(event.sender, report)));
     ipcMain.on("session:capture", guard((event, on) => this.setCapture(event.sender, on)));
-    ipcMain.on("session:clip-in", guard((event, text) => this.clipIn(event.sender, text)));
+    ipcMain.on("session:clip-in", guard((event, data) => this.clipIn(event.sender, data)));
+    ipcMain.handle("session:clip-file", guard((event, index, offset, length) => this.readClipFile(event.sender, index, offset, length)));
+    ipcMain.on("session:clip-delivered", guard((event) => this.clipFilesDelivered(event.sender)));
     ipcMain.handle("session:fullscreen", guard((event) => this.toggleFullScreen(event.sender)));
     ipcMain.on("session:close", guard((event) => this.close(event.sender)));
     ipcMain.on(
@@ -327,6 +421,7 @@ class ViewerSessions {
         if (Object.keys(patch).length) this.store.update(patch);
       })
     );
+    ipcMain.handle("session:test-clipboard", guard((event, action, side, content) => this.testClipboard(event.sender, action, side, content)));
     ipcMain.handle("session:test-keys", guard((event) => this.testKeys(event.sender)));
     ipcMain.handle("session:test-mouse", guard((event, x, y) => this.testMouse(event.sender, Number(x), Number(y))));
     ipcMain.handle("session:test-clicks", guard((event, x, y) => this.testClicks(event.sender, Number(x), Number(y))));

@@ -37,6 +37,8 @@ Viewer → host:
 | `{ t: "display", id }` | Show another display |
 | `{ t: "quality", preset }` | `low`, `balanced` or `sharp` |
 | `{ t: "clip", text }` | Clipboard text, at most 1 MiB |
+| `{ t: "clip", image }` | A copied picture as PNG bytes, at most 25 MiB; only to hosts that list `clip-image` |
+| `{ t: "clip-files", fids }` | Put files already sent in this session on the host's clipboard, answered by `clip-files-ready`; only to hosts that list `clip-files` |
 | `{ t: "file-begin", fid, name, size }` | Announce a file; wait for `file-ready` |
 | `{ t: "file-chunk", fid, data }` | Up to 64 KiB of the file as an ArrayBuffer |
 | `{ t: "file-end", fid }` / `{ t: "file-abort", fid }` | Finish or drop the file |
@@ -50,7 +52,8 @@ Host → viewer:
 | `{ t: "display", displayId, quality }` | The picture now shows this display at this quality |
 | `{ t: "displays", displays, displayId }` | Displays were added, removed or changed |
 | `{ t: "warnings", warnings }` | The host's warnings changed during the session, for example Accessibility was allowed after the viewer connected. Same values as in `accepted`; an empty list means everything is allowed. The host checks every 2 seconds |
-| `{ t: "clip", text }` | Clipboard text |
+| `{ t: "clip", text }` or `{ t: "clip", image }` | Clipboard text, or a copied picture as PNG bytes |
+| `{ t: "clip-files-ready", ok }` | Whether the sent files are now on the clipboard |
 | `{ t: "file-ready", fid, name }` / `{ t: "file-done", fid, name }` / `{ t: "file-error", fid, reason }` | File transfer progress |
 | `{ t: "error", reason }` | `capture-failed` or `switch-failed` |
 | `{ t: "bye", reason }` | The host ended the session |

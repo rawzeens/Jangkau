@@ -159,11 +159,16 @@ function fail(title, text, reason = "") {
   } catch {}
   setTimeout(() => peer && !peer.destroyed && peer.destroy(), 500);
   [els.display, els.quality, els.sendFile].forEach((el) => (el.disabled = true));
-  overlay("Not connected", title, text, [
+  // A second failure can look exactly like the first, so say that it was tried again.
+  const tried = info && info.attempt > 1 ? ` Tried ${info.attempt} times.` : "";
+  overlay("Not connected", title, `${text}${tried}`, [
     ["Close", () => api.close()],
     ["Try Again", () => location.reload(), true]
   ]);
-  if (info && info.test) api.testReport({ ok: false, failed: title, text });
+  if (info && info.test) {
+    if (info.test.retry) els.ovActions.querySelector(".primary").click();
+    else api.testReport({ ok: false, failed: title, text: els.ovText.textContent });
+  }
 }
 
 function waitForAnswer(ms, text) {
@@ -403,6 +408,12 @@ async function onMessage(msg) {
       break;
     case "clip":
       if (typeof msg.text === "string") api.clipIn(msg.text);
+      else if (msg.image instanceof ArrayBuffer || ArrayBuffer.isView(msg.image)) api.clipIn(new Uint8Array(msg.image));
+      break;
+    case "clip-files-ready":
+      if (!msg.ok) return notice("The files were sent, but could not be put on the other computer's clipboard. They are in Downloads › Jangkau there.", 8000);
+      api.clipFilesDelivered();
+      notice("Your files are on the other computer's clipboard. Paste again to place them.", 8000);
       break;
     case "file-ready":
     case "file-done":
@@ -670,8 +681,43 @@ function releaseStaleModifiers(mods) {
   }
 }
 
-api.onKey(({ code, down, mods }) => {
+let pastingFiles = false;
+
+// Files copied here and pasted there: send them first, put them on the other
+// computer's clipboard, then the person pastes again where they want them.
+async function pasteFiles(files) {
+  if (pastingFiles) return;
+  if (!files.length) return notice("Folders cannot be pasted yet. Copy the files inside instead.");
+  pastingFiles = true;
+  notice("Sending the copied files. Paste again when they arrive.");
+  const results = await sendFiles(
+    files.map((file, index) => ({
+      name: file.name,
+      size: file.size,
+      slice: (start, end) => ({
+        arrayBuffer: async () => {
+          const data = await api.clipFile(index, start, Math.min(end, file.size) - start);
+          // Stops a file that shrank or went away from being sent forever.
+          if (!data || !data.byteLength) throw new Error("could not read the copied file");
+          return data.slice().buffer;
+        }
+      })
+    }))
+  );
+  pastingFiles = false;
+  const fids = (results || []).filter((r) => r.ok).map((r) => r.fid);
+  if (fids.length) send({ t: "clip-files", fids });
+}
+
+api.onKey(({ code, down, mods, files }) => {
   if (!canControl() || !capturing) return;
+  if (files && host.clipboard && hostFeatures.includes("clip-files")) {
+    pasteFiles(files).catch((error) => {
+      pastingFiles = false;
+      notice(`Could not send the copied files: ${error.message}`);
+    });
+    return;
+  }
   if (!MODIFIER_CODES.has(code)) releaseStaleModifiers(mods);
   if (down) {
     const sent = held.get(code) || mapCode(code);
@@ -714,8 +760,10 @@ function releaseHeld() {
 }
 
 api.onBlur(() => setCapture(false));
-api.onClip((text) => {
-  if (canControl() && host && host.clipboard) send({ t: "clip", text });
+api.onClip((data) => {
+  if (!canControl() || !host || !host.clipboard) return;
+  if (typeof data === "string") send({ t: "clip", text: data });
+  else if (hostFeatures.includes("clip-image")) send({ t: "clip", image: data });
 });
 
 // ---------- toolbar ----------
@@ -836,7 +884,7 @@ async function sendFileChunks(file) {
   const result = await Promise.race([done, sleep(60000).then(() => ({ t: "file-error", reason: "no answer" }))]);
   if (result.t === "file-done") {
     row.done(result.name);
-    return { ok: true, name: result.name };
+    return { ok: true, name: result.name, fid };
   }
   waiters.delete(`${fid}:done`);
   row.failed("Failed");
@@ -853,7 +901,7 @@ function sendFiles(files) {
   }
   fileQueue = fileQueue.then(async () => {
     const results = [];
-    for (const file of list) results.push(await sendOneFile(file));
+    for (const file of list) results.push(await sendOneFile(file).catch((error) => ({ ok: false, reason: error.message })));
     return results;
   });
   return fileQueue;
@@ -949,7 +997,37 @@ function stopStats() {
 
 // ---------- automated test (development checkouts only) ----------
 
+// Test only: copy on one side, expect it on the other.
+async function testClipboard() {
+  const get = (side) => api.testClipboard("get", side);
+  const set = (side, content) => api.testClipboard("set", side, content);
+  const until = async (side, kind) => {
+    for (let i = 0; i < 40; i += 1) {
+      const now = await get(side);
+      if (now && now.kind === kind) return now;
+      await sleep(100);
+    }
+    return null;
+  };
+  const result = {};
+  await set("viewer", { kind: "text", text: "from the viewer" });
+  result.textToHost = await until("host", "text");
+  await set("viewer", { kind: "image", bytes: [1, 2, 3, 4] });
+  result.imageToHost = await until("host", "image");
+  await set("viewer", { kind: "files", files: [{ name: "copied one.txt", text: "first" }, { name: "copied two.txt", text: "second" }] });
+  await api.testClipboard("paste");
+  result.filesToHost = await until("host", "files");
+  await sleep(300);
+  await api.testClipboard("paste");
+  await set("host", { kind: "text", text: "from the host" });
+  result.textToViewer = await until("viewer", "text");
+  await set("host", { kind: "image", bytes: [9, 8, 7] });
+  result.imageToViewer = await until("viewer", "image");
+  return result;
+}
+
 async function runTest() {
+  let clipboard = null;
   const started = Date.now();
   while (Date.now() - started < 20000) {
     const s = await readStats().catch(() => null);
@@ -987,6 +1065,7 @@ async function runTest() {
     await sleep(1500);
     stall.recovered = !stalled;
     stall.moveSent = !pendingMove;
+    if (info.test.clipboard) clipboard = await testClipboard();
     setCapture(false);
   }
   send({ t: "in", a: "move", x: 0.5, y: 0.5 });
@@ -1016,6 +1095,7 @@ async function runTest() {
   fullScreen.peekBar = size($("#bar"));
   showFullScreen(false);
   api.testReport({
+    clipboard,
     ok: Boolean(before && before.frames >= 10 && files && files[0] && files[0].ok),
     accepted,
     video: { width: els.video.videoWidth, height: els.video.videoHeight },

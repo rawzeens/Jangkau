@@ -219,8 +219,9 @@ async function beginSession(conn, info) {
     clipboard: info.clipboard,
     warnings: info.warnings,
     // What this host understands beyond the base protocol, so a newer viewer knows
-    // what to expect: "pong" answers ping, "clicks" takes the click count with presses.
-    features: ["pong", "clicks"]
+    // what to expect: "pong" answers ping, "clicks" takes the click count with presses,
+    // "clip-image" takes a copied picture, "clip-files" puts sent files on the clipboard.
+    features: ["pong", "clicks", "clip-image", "clip-files"]
   });
   try {
     await startStream();
@@ -459,8 +460,15 @@ async function onSessionMessage(conn, msg) {
       }
       break;
     case "clip":
-      if (session.control && typeof msg.text === "string") api.clipIn(id, msg.text);
+      if (!session.control) break;
+      if (typeof msg.text === "string") api.clipIn(id, msg.text);
+      else if (msg.image instanceof ArrayBuffer || ArrayBuffer.isView(msg.image)) api.clipIn(id, new Uint8Array(msg.image));
       break;
+    case "clip-files": {
+      const result = await api.clipFiles(id, Array.isArray(msg.fids) ? msg.fids.map(String) : []);
+      safeSend(conn, { t: "clip-files-ready", ok: Boolean(result && result.ok) });
+      break;
+    }
     case "file-begin": {
       const result = await api.fileBegin(id, String(msg.fid), String(msg.name || ""), Number(msg.size));
       safeSend(conn, result && result.ok ? { t: "file-ready", fid: msg.fid, name: result.name } : { t: "file-error", fid: msg.fid, reason: (result && result.reason) || "refused" });
@@ -512,8 +520,9 @@ api.onControl((sessionId, enabled) => {
 api.onEnd((sessionId) => {
   if (session && session.id === sessionId) endSession("ended by the person at this computer", true);
 });
-api.onClip((sessionId, text) => {
-  if (session && session.id === sessionId && session.control) safeSend(session.conn, { t: "clip", text });
+api.onClip((sessionId, data) => {
+  if (!session || session.id !== sessionId || !session.control) return;
+  safeSend(session.conn, typeof data === "string" ? { t: "clip", text: data } : { t: "clip", image: data });
 });
 api.onWarnings((sessionId, warnings) => {
   if (!session || session.id !== sessionId) return;

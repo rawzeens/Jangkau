@@ -44,7 +44,11 @@ function create({ page, preload, test = false, ...options }) {
   });
   win.setMenuBarVisibility(false);
   nativeLook(win);
-  win.webContents.on("will-navigate", (event) => event.preventDefault());
+  // A page may reload itself (Try Again in a session window); Electron reports that
+  // as a navigation too.
+  win.webContents.on("will-navigate", (event) => {
+    if (event.url !== win.webContents.getURL()) event.preventDefault();
+  });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (ALLOWED_EXTERNAL.test(url)) shell.openExternal(url);
     return { action: "deny" };

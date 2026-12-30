@@ -13,6 +13,7 @@ const TEST = !app.isPackaged && process.env.JANGKAU_TEST === "1"
       autoAccept: process.env.JANGKAU_AUTO_ACCEPT || "control",
       autoConnect: process.env.JANGKAU_AUTO_CONNECT || null,
       autoPassword: process.env.JANGKAU_AUTO_PASSWORD || null,
+      retry: process.env.JANGKAU_TEST_RETRY === "1",
       setPassword: process.env.JANGKAU_SET_PASSWORD || null,
       report: process.env.JANGKAU_TEST_REPORT || null,
       shots: process.env.JANGKAU_SCREENSHOTS || null,
@@ -24,6 +25,7 @@ if (!app.isPackaged && process.env.JANGKAU_USER_DATA) app.setPath("userData", pa
 
 const log = require("./log");
 const auth = require("./auth");
+const clip = require("./clip");
 const config = require("./config");
 const permissions = require("./permissions");
 const updates = require("./updates");
@@ -35,6 +37,13 @@ const { ViewerSessions } = require("./viewer-sessions");
 const { Pet } = require("./pet");
 
 log.init(path.join(app.getPath("userData"), "logs"));
+
+// Tests never read or write the real clipboard. Both sides run in this one process,
+// so each gets a clipboard of its own.
+if (TEST) {
+  TEST.clipboard = process.env.JANGKAU_TEST_CLIPBOARD === "1";
+  TEST.fakeClipboard = { viewer: clip.memoryClipboard(), host: clip.memoryClipboard() };
+}
 
 const store = config.createStore(app.getPath("userData"));
 let mainWindow = null;
@@ -263,7 +272,8 @@ function registerEngineIpc() {
   on("host:cancel", (connId) => host.cancel(connId));
   handle("host:source", (sessionId, displayId) => host.source(sessionId, displayId));
   on("host:input", (sessionId, msg) => host.input(sessionId, msg));
-  on("host:clip-in", (sessionId, text) => host.clipIn(sessionId, text));
+  on("host:clip-in", (sessionId, data) => host.clipIn(sessionId, data));
+  handle("host:clip-files", (sessionId, fids) => host.clipFiles(sessionId, fids));
   handle("host:file-begin", (sessionId, fid, name, size) => host.fileBegin(sessionId, fid, name, size));
   on("host:file-chunk", (sessionId, fid, data) => host.fileChunk(sessionId, fid, data));
   handle("host:file-end", (sessionId, fid) => host.fileEnd(sessionId, fid));

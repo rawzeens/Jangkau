@@ -157,6 +157,27 @@ const SCENARIOS = {
         `${r.hostStats.kbps} kbit/s target, limited by ${r.hostStats.limit}`);
     }
   },
+  // Copy on one computer, paste on the other: text, a picture and files.
+  clipboard: {
+    env: { JANGKAU_AUTO_ACCEPT: "control", JANGKAU_TEST_CLIPBOARD: "1" },
+    settings: { shareClipboard: true },
+    check(run) {
+      const r = run.result;
+      assert.ok(r && r.ok && r.clipboard, "session completed");
+      const c = r.clipboard;
+      assert.deepEqual(c.textToHost, { kind: "text", text: "from the viewer" });
+      assert.deepEqual(c.imageToHost, { kind: "image", bytes: [1, 2, 3, 4] });
+      assert.deepEqual(c.filesToHost.files.map((f) => f.text), ["first", "second"]);
+      assert.ok(c.filesToHost.files.every((f) => f.path.startsWith(run.downloads)), "the other computer names its own copies");
+      assert.deepEqual(c.textToViewer, { kind: "text", text: "from the host" });
+      assert.deepEqual(c.imageToViewer, { kind: "image", bytes: [9, 8, 7] });
+      if (process.platform !== "linux") {
+        // The first Ctrl+V only sent the files; the second one pasted.
+        const v = process.platform === "darwin" ? "9" : "86";
+        assert.equal(run.input.filter((l) => l.startsWith(`K ${v} 1`)).length, 1, "one paste reached the other computer");
+      }
+    }
+  },
   password: {
     env: { JANGKAU_SET_PASSWORD: "unattended-pass-1", JANGKAU_AUTO_PASSWORD: "unattended-pass-1", JANGKAU_AUTO_ACCEPT: "deny" },
     check(run) {
@@ -208,6 +229,16 @@ const SCENARIOS = {
       assert.equal(r.failed, "ID not reachable");
       assert.deepEqual(r.pet, { visible: true, mood: "sad" }, "the pet shows that it failed");
       assert.match(run.output, /WARN viewer could not connect to 987654321 .*\(peer-unavailable\).*server=yes answered=no linked=no/);
+    }
+  },
+  // Try Again on the failed screen starts a second attempt.
+  retry: {
+    env: { JANGKAU_AUTO_CONNECT: "987654321", JANGKAU_TEST_RETRY: "1" },
+    check(run) {
+      const r = run.result;
+      assert.ok(r && r.ok === false, "reported as failed");
+      assert.match(r.text, /Tried 2 times/);
+      assert.equal(run.output.match(/INFO viewer connecting to 987654321/g).length, 2, "connected twice");
     }
   },
   declined: {

@@ -8,9 +8,10 @@ const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { Notification, app, clipboard, powerSaveBlocker, screen, shell } = require("electron");
+const { Notification, app, powerSaveBlocker, screen, shell } = require("electron");
 const auth = require("./auth");
 const capture = require("./capture");
+const clip = require("./clip");
 const config = require("./config");
 const log = require("./log");
 const permissions = require("./permissions");
@@ -20,7 +21,6 @@ const windows = require("./windows");
 const CONSENT_TIMEOUT_MS = 30000;
 const DECLINE_COOLDOWN_MS = 20000;
 const PENDING_TTL_MS = 2 * 60 * 1000;
-const MAX_CLIP_CHARS = 1024 * 1024;
 const MAX_FILE_BYTES = 4 * 1024 ** 3;
 const MAX_OPEN_FILES = 4;
 const CONN_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -65,9 +65,12 @@ class HostSessions {
     this.active = null;
     this.consent = null;
     this.banner = null;
-    this.clipTimer = null;
+    this.clipboard = test && test.fakeClipboard ? test.fakeClipboard.host : clip.systemClipboard();
+    this.clipWatch = null;
+    // Set while a clipboard write is under way; input waits for it, so a paste
+    // never arrives before what it is meant to paste.
+    this.gate = null;
     this.warningsTimer = null;
-    this.lastClip = "";
     this.stats = { sessionsStarted: 0, filesReceived: [] };
     this.onDisplaysChanged = () => this.refreshDisplays();
   }
@@ -259,13 +262,13 @@ class HostSessions {
       startedAt: Date.now(),
       displays,
       displayId: primary ? primary.id : null,
-      files: new Map()
+      files: new Map(),
+      received: new Map()
     };
     this.stats.sessionsStarted += 1;
     // Someone is looking at this screen: keep it awake until the session ends.
     this.active.awake = powerSaveBlocker.start("prevent-display-sleep");
     if (control) this.injector.start();
-    this.lastClip = safeReadClipboard();
     this.startClipboardWatch();
     screen.on("display-added", this.onDisplaysChanged);
     screen.on("display-removed", this.onDisplaysChanged);
@@ -346,28 +349,70 @@ class HostSessions {
     }
   }
 
+  // Runs now, or after the clipboard write that is still under way.
+  afterClipboard(task) {
+    const next = this.gate.then(task).catch((error) => log.warn("clipboard", error));
+    this.gate = next;
+    next.then(() => {
+      if (this.gate === next) this.gate = null;
+    });
+    return next;
+  }
+
   input(sessionId, msg) {
+    if (this.gate) this.afterClipboard(() => this.inject(sessionId, msg));
+    else this.inject(sessionId, msg);
+  }
+
+  inject(sessionId, msg) {
     if (!this.isActive(sessionId) || !this.active.control) return;
     const display = this.active.displays.find((d) => d.id === this.active.displayId);
     if (display) this.injector.handle(msg, display.bounds);
   }
 
-  clipIn(sessionId, text) {
-    if (!this.isActive(sessionId) || !this.active.control || !this.store.get().shareClipboard) return;
-    if (typeof text !== "string" || text.length > MAX_CLIP_CHARS) return;
-    this.lastClip = text;
-    clipboard.writeText(text);
+  mayShareClipboard(sessionId) {
+    return this.isActive(sessionId) && this.active.control && this.store.get().shareClipboard;
+  }
+
+  writeClipboard(content) {
+    const watch = this.clipWatch;
+    if (!watch) return Promise.resolve();
+    if (!this.gate) this.gate = Promise.resolve();
+    return this.afterClipboard(() => watch.write(content));
+  }
+
+  // Text or a picture copied on the viewer's computer.
+  clipIn(sessionId, data) {
+    if (!this.mayShareClipboard(sessionId)) return;
+    if (typeof data === "string") {
+      if (data.length <= clip.MAX_TEXT_CHARS) this.writeClipboard({ kind: "text", text: data });
+    } else if (data instanceof Uint8Array && data.byteLength && data.byteLength <= clip.MAX_IMAGE_BYTES) {
+      this.writeClipboard({ kind: "image", png: Buffer.from(data) });
+    }
+  }
+
+  // Files copied on the viewer's computer, already received: put them on the
+  // clipboard here. Only files this session sent can be named.
+  async clipFiles(sessionId, fids) {
+    if (!this.mayShareClipboard(sessionId) || !Array.isArray(fids)) return { ok: false };
+    const paths = fids.slice(0, clip.MAX_FILES).map((fid) => this.active.received.get(String(fid))).filter(Boolean);
+    if (!paths.length) return { ok: false };
+    await this.writeClipboard({ kind: "files", paths });
+    return { ok: true };
   }
 
   startClipboardWatch() {
-    clearInterval(this.clipTimer);
-    this.clipTimer = setInterval(() => {
-      if (!this.active || !this.active.control || !this.store.get().shareClipboard) return;
-      const text = safeReadClipboard();
-      if (text === this.lastClip) return;
-      this.lastClip = text;
-      if (text && text.length <= MAX_CLIP_CHARS) this.send("host:clip", this.active.sessionId, text);
-    }, 700);
+    if (this.clipWatch) this.clipWatch.stop();
+    this.clipWatch = clip.watchClipboard(
+      this.clipboard,
+      (content) => {
+        if (!this.active || !this.mayShareClipboard(this.active.sessionId)) return;
+        // Copied files stay here: they are only carried from the viewer to this computer.
+        if (content.kind === "files") return;
+        this.send("host:clip", this.active.sessionId, content.kind === "text" ? content.text : content.png);
+      },
+      { onError: (error) => log.warn("clipboard", error) }
+    );
   }
 
   downloadsDir() {
@@ -424,6 +469,7 @@ class HostSessions {
       return { ok: false, reason: "incomplete" };
     }
     const name = path.basename(file.target);
+    this.active.received.set(fid, file.target);
     this.stats.filesReceived.push(file.target);
     log.info(`received file ${file.target} (${file.size} bytes) from ${this.active.viewerName}`);
     if (!this.test && Notification.isSupported()) {
@@ -470,8 +516,9 @@ class HostSessions {
     this.active = null;
     if (powerSaveBlocker.isStarted(active.awake)) powerSaveBlocker.stop(active.awake);
     this.injector.releaseAll();
-    clearInterval(this.clipTimer);
-    this.clipTimer = null;
+    if (this.clipWatch) this.clipWatch.stop();
+    this.clipWatch = null;
+    this.gate = null;
     clearInterval(this.warningsTimer);
     this.warningsTimer = null;
     for (const fid of [...active.files.keys()]) {
@@ -551,14 +598,6 @@ class HostSessions {
     const banner = this.banner;
     this.banner = null;
     if (banner && !banner.isDestroyed()) banner.close();
-  }
-}
-
-function safeReadClipboard() {
-  try {
-    return clipboard.readText();
-  } catch {
-    return "";
   }
 }
 

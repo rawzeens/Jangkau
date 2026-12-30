@@ -123,7 +123,7 @@ The Jangkau window lists both with an *Allow* button. A Mac that only reaches ot
 - The quality menu: Low Bandwidth (15 fps, up to 1280 px wide), Balanced (30 fps, up to 2560 px), Sharp (30 fps, full resolution). The video uses the graphics chip (H.264) where there is one, and adapts to the network.
 - *⌘ as Ctrl* appears when a Mac controls a Windows PC, so ⌘C, ⌘V and the rest do what you expect.
 - *Send File…*, or drop files on the window. They land in `Downloads/Jangkau` on the other computer.
-- Copied text moves between both computers while control is on. Switch this off in Settings.
+- Copied text and pictures move between both computers while control is on. Files you copy on your computer are sent when you paste (⌘V or Ctrl+V); paste again once they arrive. Copying files back from the other computer, and copying folders, do not work yet. Switch clipboard sharing off in Settings.
 - The status line shows round-trip time, the input delay (how long clicks and keys take to reach the other computer and back), frame rate, resolution, whether the connection is direct or relayed, the video codec (*hw* when the graphics chip encodes it) and, when the picture is held back, whether the network or the other computer's processor is the reason. Hover it for encoder, decoder and bitrate details. If clicks and keys stop getting through while the picture keeps coming, a notice says so.
 
 **Desktop pet:** switch it on in Settings and a small 3D cat follows your cursor. It sits when you stop, sleeps after 30 seconds, and looks around, cheers up or droops as a connection starts, works or fails. Clicks go through it, and it hides while someone views your computer.
